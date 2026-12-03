@@ -76,6 +76,14 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     { label: "YouTube", href: member.youtubeUrl },
   ].filter((item) => item.href);
 
+  // The company's own links (Admin → Companies), shown as a second group; a link the member already lists is not repeated.
+  const memberHrefs = new Set(socialLinks.map((item) => item.href));
+  const companySocialLinks = [
+    { label: "Instagram", href: member.company.instagramUrl },
+    { label: "LinkedIn", href: member.company.linkedinUrl },
+    { label: "YouTube", href: member.company.youtubeUrl },
+  ].filter((item) => item.href && !memberHrefs.has(item.href));
+
   // Brief §53 — LocalBusiness. A member profile is a business directory
   // listing (address, phone, service area, certifications) more than a
   // personal bio, so LocalBusiness fits better here than Person; Person is
@@ -90,6 +98,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     address: member.address ? { "@type": "PostalAddress", streetAddress: member.address } : undefined,
     url: `${SITE_URL}/members/${member.slug}`,
     areaServed: member.areasServed || undefined,
+    sameAs: [...socialLinks, ...companySocialLinks].map((item) => item.href as string),
   };
 
   const crumbs = breadcrumbJsonLd([
@@ -277,15 +286,30 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
             </div>
           ) : null}
 
-          {socialLinks.length > 0 ? (
+          {socialLinks.length > 0 || companySocialLinks.length > 0 ? (
             <div className="rounded-sm border border-emerald-700 p-6">
               <SectionLabel>Social</SectionLabel>
-              <div className="mt-4 flex flex-col gap-2">
-                {socialLinks.map((item) => (
-                  <a key={item.label} href={item.href!} target="_blank" rel="noopener noreferrer" className="text-sm text-ivory-100 hover:text-gold-400">
-                    {item.label}
-                  </a>
-                ))}
+              <div className="mt-4 flex flex-col gap-6">
+                {socialLinks.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {companySocialLinks.length > 0 ? <p className="text-xs uppercase tracking-wide text-slate-400">{member.name}</p> : null}
+                    {socialLinks.map((item) => (
+                      <a key={item.label} href={item.href!} target="_blank" rel="noopener noreferrer" className="text-sm text-ivory-100 hover:text-gold-400">
+                        {item.label}
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
+                {companySocialLinks.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-xs uppercase tracking-wide text-slate-400">{member.company.name}</p>
+                    {companySocialLinks.map((item) => (
+                      <a key={item.label} href={item.href!} target="_blank" rel="noopener noreferrer" className="text-sm text-ivory-100 hover:text-gold-400">
+                        {item.label}
+                      </a>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}

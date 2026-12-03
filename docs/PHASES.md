@@ -5159,3 +5159,10 @@ Migration `20261205120000_company_social_links` (additive: `companies.instagramU
 - Application → PAID conversion also copies the applicant's Instagram/LinkedIn/YouTube links onto the company (fills blanks only when reusing a company).
 - Not shown on public pages (the public member page shows the company logo/name only).
 - Checked in a browser on an isolated DB: add with all three links, list column, Edit panel pre-filled.
+
+### 2026-12-05 (later) — company links on the public member page
+
+- `/members/[slug]` Social card: the member's own links first (labelled with the member's name when company links also exist), then the company's Instagram /
+  LinkedIn / YouTube (labelled with the company name). A company link identical to one the member already lists is not repeated. Company links also feed the
+  page's JSON-LD `sameAs`. The company's website is still only shown as the member's Website contact item. No schema change; cached for up to an hour
+  (`revalidate = 3600`), and refreshed immediately when a company is edited in admin.
