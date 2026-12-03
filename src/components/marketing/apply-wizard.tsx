@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { submitApplication } from "@/app/(public)/apply/actions";
 import type { ChapterAvailability } from "@/lib/applications/availability";
 import { trackEvent } from "@/lib/analytics";
@@ -99,6 +100,7 @@ export function ApplyWizard({
   termsContent: React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(submitApplication, initialState);
+  const router = useRouter();
   const [categoryId, setCategoryId] = useState<string>("");
   const [chapterId, setChapterId] = useState<string | null>(null);
   const [joiningWaitlist, setJoiningWaitlist] = useState(false);
@@ -116,15 +118,17 @@ export function ApplyWizard({
   useEffect(() => {
     if (state?.success) {
       trackEvent("membership_application_submitted", { categoryId, chapterId, joiningWaitlist });
+      // The long form was scrolled far down — bring the user to the top and on to the thank-you page.
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      router.push("/apply/thank-you");
     }
-  }, [state?.success, categoryId, chapterId, joiningWaitlist]);
+  }, [state?.success, categoryId, chapterId, joiningWaitlist, router]);
 
   if (state?.success) {
     return (
-      <div className="rounded-sm border border-gold-500/40 p-8 text-center">
-        <p className="text-ivory-100">
-          Thank you — your application has been received. BWF will be in touch shortly.
-        </p>
+      <div className="rounded-sm border border-gold-500/40 p-8 text-center" role="status">
+        <p className="font-display text-2xl text-ivory-100">Thank you — your application has been received.</p>
+        <p className="mt-3 text-sm text-slate-400">BWF will be in touch shortly. One moment — opening your confirmation page.</p>
       </div>
     );
   }

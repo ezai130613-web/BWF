@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: "/insights", label: "Insights" },
   { href: "/faqs", label: "FAQ" },
   { href: "/chief-guest", label: "Chief Guest" },
+  { href: "/member/login", label: "Member Login" },
 ];
 
 export function Header() {

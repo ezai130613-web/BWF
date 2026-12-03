@@ -82,7 +82,7 @@ export function CalendarView({ items, todayKey, variant = "public" }: { items: C
       </div>
 
       <div className="mt-4 flex flex-wrap gap-4 text-xs text-neutral-600">
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-800" />Chapter meeting</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-800" />Meeting</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-gold-400" />Event / activity</span>
       </div>
 

@@ -8,6 +8,7 @@ type GuestBubble = {
   company: string | null;
   designation: string | null;
   visitedOn: string | null;
+  referredBy: string | null;
 };
 
 /**
@@ -47,6 +48,7 @@ export function ChiefGuestsSignedIn({ children }: { children: React.ReactNode })
               <p className="text-slate-300">{[g.designation, g.company].filter(Boolean).join(" · ")}</p>
             ) : null}
             {g.visitedOn ? <p className="mt-1 text-xs text-gold-400">Visited BWF on {g.visitedOn}</p> : null}
+            {g.referredBy ? <p className="mt-1 text-xs text-slate-400">Referred by {g.referredBy}</p> : null}
           </li>
         ))}
       </ul>

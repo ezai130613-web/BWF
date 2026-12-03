@@ -93,7 +93,7 @@ const payments: ExportDataset = {
           phone: p.member.phone,
           chapter: p.member.chapter.name,
           category: p.member.category.name,
-          type: p.type === "MEMBERSHIP" ? "Annual membership" : "Meeting fee",
+          type: p.type === "MEMBERSHIP" ? `Annual membership${p.membershipMonths ? ` (${p.membershipMonths} months)` : ""}` : "Meeting fee",
           meeting: p.meeting?.title ?? "Member portal / app",
           meetingDate: p.meeting?.startsAt,
           amount: Number(p.amountPaidInr),

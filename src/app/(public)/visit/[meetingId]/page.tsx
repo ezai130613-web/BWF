@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { getContent } from "@/lib/content";
+import { formatInr, withGst } from "@/lib/format";
+import { isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { Container } from "@/components/ui/container";
 import { SectionLabel } from "@/components/ui/section-label";
 import { VisitorRegisterForm } from "@/components/marketing/visitor-register-form";
@@ -25,7 +28,7 @@ export default async function VisitMeetingPage({ params }: { params: Promise<{ m
   const meeting = await getMeeting(meetingId);
   if (!meeting || meeting.chapter.status !== "ACTIVE") notFound();
 
-  const [categories, members] = await Promise.all([
+  const [categories, members, content] = await Promise.all([
     db.category.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
     db.member.findMany({
       where: { chapterId: meeting.chapterId, status: "ACTIVE" },
@@ -33,6 +36,7 @@ export default async function VisitMeetingPage({ params }: { params: Promise<{ m
       // Only id/name — see /visit/page.tsx (Phase 29 contact gate).
       select: { id: true, name: true },
     }),
+    getContent(["fees.visitorPrebookMeetingOnly", "fees.visitorPrebookMeetingBreakfast"]),
   ]);
 
   const closed = meeting.status !== "SCHEDULED" || !meeting.visitorRegistrationEnabled;
@@ -61,6 +65,9 @@ export default async function VisitMeetingPage({ params }: { params: Promise<{ m
               members={members}
               meetingId={meeting.id}
               fixedChapter={{ id: meeting.chapter.id, name: meeting.chapter.name }}
+              visitorMeetingOnlyFee={withGst(formatInr(content["fees.visitorPrebookMeetingOnly"]))}
+              visitorMeetingBreakfastFee={withGst(formatInr(content["fees.visitorPrebookMeetingBreakfast"]))}
+              razorpayEnabled={isRazorpayConfigured()}
             />
           )}
         </div>

@@ -5,7 +5,8 @@ import { VisitorPaymentReviewActions } from "@/components/admin/visitor-payment-
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payments/dates";
 import { DeletePaymentButton } from "@/components/admin/delete-payment-button";
-import { isManualMethod } from "@/lib/payments/manual";
+import { canDeletePayment, canUndoApproval } from "@/lib/payments/manual";
+import { UndoApprovalButton } from "@/components/admin/undo-approval-button";
 import { ExportButton } from "@/components/admin/export-button";
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
@@ -174,7 +175,12 @@ export default async function VisitorsPaymentPage({
               {payment.reviewRemarks ? <p className="text-xs text-neutral-500">Remarks: {payment.reviewRemarks}</p> : null}
             </div>
 
-            {canApprove && isManualMethod(payment.method) ? <DeletePaymentButton kind="visitor" id={payment.id} /> : null}
+            {canApprove && (canUndoApproval(payment.method, payment.status) || canDeletePayment(payment.method, payment.status)) ? (
+              <div className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-2">
+                {canUndoApproval(payment.method, payment.status) ? <UndoApprovalButton kind="visitor" id={payment.id} /> : null}
+                {canDeletePayment(payment.method, payment.status) ? <DeletePaymentButton kind="visitor" id={payment.id} /> : null}
+              </div>
+            ) : null}
             {canApprove ? <VisitorPaymentReviewActions visitorPaymentId={payment.id} status={payment.status} /> : null}
           </div>
         ))}

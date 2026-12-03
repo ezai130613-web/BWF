@@ -96,7 +96,7 @@ export async function buildInvoice(paymentId: string) {
   const meetings = payment.meetingDates.length;
 
   const description = isMembership
-    ? `Annual membership fee${payment.membershipYear ? ` — ${payment.membershipYear}` : ""}`
+    ? `${payment.membershipMonths ? `Membership fee (${payment.membershipMonths} months)` : "Annual membership fee"}${payment.membershipYear ? ` — ${payment.membershipYear}` : ""}`
     : meetings
       ? `Chapter meeting fee — ${meetings} meeting${meetings === 1 ? "" : "s"} package`
       : `Chapter meeting fee — ${payment.numberOfMonths} month${payment.numberOfMonths === 1 ? "" : "s"}`;

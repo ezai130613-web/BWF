@@ -3,6 +3,23 @@ import { db } from "@/lib/db";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
 
+/** Plain-English names for the payment actions Accounts is most likely to look for. */
+const ACTION_LABELS: Record<string, string> = {
+  "payment.deleted": "Payment deleted",
+  "visitor_payment.deleted": "Visitor payment deleted",
+  "payment.approval_undone": "Payment approval undone (unmatched)",
+  "visitor_payment.approval_undone": "Visitor payment approval undone (unmatched)",
+};
+
+function detail(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const m = metadata as Record<string, unknown>;
+  const who = typeof m.member === "string" ? m.member : typeof m.visitor === "string" ? m.visitor : null;
+  const amount = typeof m.amountInr === "string" ? `₹${m.amountInr}` : null;
+  const reason = typeof m.reason === "string" ? `Reason: ${m.reason}` : null;
+  return [who, amount, reason].filter(Boolean).join(" · ") || null;
+}
+
 export default async function ActivityLogPage() {
   await requirePermission("audit_log:view");
 
@@ -40,7 +57,17 @@ export default async function ActivityLogPage() {
                   {log.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                 </td>
                 <td className="px-4 py-3 text-neutral-600">{log.user?.name ?? "System"}</td>
-                <td className="px-4 py-3 font-mono text-xs text-neutral-900">{log.action}</td>
+                <td className="px-4 py-3 text-xs text-neutral-900">
+                  {ACTION_LABELS[log.action] ? (
+                    <>
+                      <span className="font-medium">{ACTION_LABELS[log.action]}</span>
+                      <span className="block font-mono text-[11px] text-neutral-400">{log.action}</span>
+                      {detail(log.metadata) ? <span className="block text-neutral-600">{detail(log.metadata)}</span> : null}
+                    </>
+                  ) : (
+                    <span className="font-mono">{log.action}</span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-neutral-500">
                   {log.entity ? `${log.entity}${log.entityId ? ` (${log.entityId})` : ""}` : "—"}
                 </td>

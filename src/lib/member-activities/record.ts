@@ -185,10 +185,24 @@ export async function recordConclave(actor: Actor, input: unknown): Promise<Reco
   return { ok: true, id: conclave.id };
 }
 
+const PHONE_RE = /^[+\d][\d\s()-]{5,}$/;
+const optionalEmail = () =>
+  z
+    .string()
+    .max(200)
+    .optional()
+    .transform((v) => v?.trim() || undefined)
+    .refine((v) => !v || z.email().safeParse(v).success, "Enter a valid email address");
+
+// Everything except `name` stays optional here: the mobile app (already in
+// App Store review) posts name/company/phone/notes only. The web form adds its
+// own stricter "phone + site/project required" check (consumers/actions.ts).
 const consumerSchema = z.object({
   name: z.string().trim().min(1, "Enter the consumer's name").max(200),
   company: optionalText(),
   phone: optionalText(),
+  email: optionalEmail(),
+  siteProject: optionalText(),
   notes: optionalText(),
 });
 
@@ -238,4 +252,39 @@ export async function recordChiefGuest(actor: Actor, input: unknown): Promise<Re
     metadata: { memberId: actor.memberId },
   });
   return { ok: true, id: guest.id };
+}
+
+const visitorSchema = z.object({
+  name: z.string().trim().min(1, "Enter the visitor's name").max(200),
+  phone: z
+    .string()
+    .trim()
+    .min(1, "Enter the visitor's mobile number")
+    .max(30)
+    .refine((v) => PHONE_RE.test(v), "Enter a valid mobile number"),
+  email: optionalEmail(),
+  companyName: z.string().trim().min(1, "Enter the company name").max(200),
+  businessActivity: z.string().trim().min(1, "Enter what the company does").max(500),
+  description: optionalText(),
+});
+
+/**
+ * 2026-12-03 — a member records a visitor: a prospective BWF member they
+ * invited. Separate from Consumer (an end customer) and from the public
+ * `Visitor` funnel model. Not scored yet — VISITOR points derive from
+ * Visitor.referringMemberId, so counting these too would double count.
+ */
+export async function recordVisitor(actor: Actor, input: unknown): Promise<RecordResult> {
+  const parsed = visitorSchema.safeParse(input);
+  if (!parsed.success) return fail(firstIssue(parsed.error));
+
+  const visitor = await db.memberVisitor.create({ data: { ...parsed.data, memberId: actor.memberId } });
+  await logActivity({
+    userId: actor.userId,
+    action: "member_visitor.recorded",
+    entity: "MemberVisitor",
+    entityId: visitor.id,
+    metadata: { memberId: actor.memberId },
+  });
+  return { ok: true, id: visitor.id };
 }

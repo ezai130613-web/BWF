@@ -14,7 +14,7 @@ const EXPLORE_LINKS = [
 const MEMBERSHIP_LINKS = [
   { href: "/apply", label: "Apply for Membership" },
   { href: "/chapters", label: "Visit a Chapter" },
-  { href: "/member", label: "Member Login" },
+  { href: "/member/login", label: "Member Login" },
 ];
 
 const MORE_LINKS = [

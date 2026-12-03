@@ -4,6 +4,7 @@ import { getContent } from "@/lib/content";
 import { formatInr, withGst } from "@/lib/format";
 import { Container } from "@/components/ui/container";
 import { SectionLabel } from "@/components/ui/section-label";
+import { isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { VisitorRegisterForm } from "@/components/marketing/visitor-register-form";
 
 export const metadata: Metadata = {
@@ -61,6 +62,7 @@ export default async function VisitPage({
             bankIfsc={content["payment.bankIfsc"]}
             upiId={content["payment.upiId"]}
             bankName={content["payment.bankName"]}
+            razorpayEnabled={isRazorpayConfigured()}
           />
         </div>
       </Container>

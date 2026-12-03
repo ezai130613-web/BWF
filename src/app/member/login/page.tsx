@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
+
+export const metadata: Metadata = {
+  title: "Member Login",
+  description: "Sign in to the Builders World Forum member portal — record referrals, thank you slips and one-to-ones, and manage your membership.",
+  alternates: { canonical: "/member/login" },
+  robots: { index: true, follow: true },
+};
 
 export default function MemberLoginPage() {
   return (
@@ -10,7 +18,7 @@ export default function MemberLoginPage() {
           <Image src="/images/brand/bwf-logo-512.png" alt="Builders World Forum" width={44} height={44} className="h-11 w-11" priority />
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.15em] text-emerald-800">Builders World Forum</p>
-            <h1 className="text-lg font-semibold text-neutral-900">Member sign in</h1>
+            <h1 className="text-lg font-semibold text-neutral-900">Member Login</h1>
           </div>
         </div>
         <p className="mt-3 text-sm text-neutral-500">

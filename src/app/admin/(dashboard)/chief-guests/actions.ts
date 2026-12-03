@@ -17,7 +17,17 @@ const guestSchema = z.object({
   chapterId: optionalText(),
   visitedAt: optionalText(),
   displayOrder: z.coerce.number().int().optional().or(z.literal("")),
+  referredByMemberId: optionalText(),
 });
+
+const BAD_REFERRER = "That referring member couldn't be found (or isn't an active member). Pick again from the list.";
+
+/** The referrer must be a real, ACTIVE member — or, when editing, the member already saved on this guest. */
+async function referrerIsValid(memberId: string | undefined, currentReferrerId?: string | null) {
+  if (!memberId) return true;
+  if (memberId === currentReferrerId) return true;
+  return (await db.member.count({ where: { id: memberId, status: "ACTIVE" } })) > 0;
+}
 
 function revalidateChiefGuests() {
   revalidatePath("/admin/chief-guests");
@@ -30,18 +40,25 @@ export async function createChiefGuest(_prevState: { error?: string } | undefine
   const parsed = guestSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
-  const { visitedAt, displayOrder, chapterId, ...rest } = parsed.data;
+  const { visitedAt, displayOrder, chapterId, referredByMemberId, ...rest } = parsed.data;
+  if (!(await referrerIsValid(referredByMemberId))) return { error: BAD_REFERRER };
 
   const guest = await db.chiefGuest.create({
     data: {
       ...rest,
       chapterId: chapterId ?? undefined,
+      referredByMemberId: referredByMemberId ?? undefined,
       visitedAt: visitedAt ? new Date(visitedAt) : undefined,
       displayOrder: displayOrder === "" || displayOrder === undefined ? undefined : displayOrder,
     },
   });
 
-  await logActivity({ action: "chief_guest.created", entity: "ChiefGuest", entityId: guest.id });
+  await logActivity({
+    action: "chief_guest.created",
+    entity: "ChiefGuest",
+    entityId: guest.id,
+    metadata: { referredByMemberId: referredByMemberId ?? null },
+  });
   revalidateChiefGuests();
   return { error: undefined };
 }
@@ -57,20 +74,30 @@ export async function updateChiefGuest(_prevState: { error?: string } | undefine
   const parsed = updateSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
-  const { guestId, visitedAt, displayOrder, chapterId, isPublished, ...rest } = parsed.data;
+  const { guestId, visitedAt, displayOrder, chapterId, isPublished, referredByMemberId, ...rest } = parsed.data;
+
+  const before = await db.chiefGuest.findUnique({ where: { id: guestId }, select: { referredByMemberId: true } });
+  if (!before) return { error: "Chief Guest not found (it may have been deleted)." };
+  if (!(await referrerIsValid(referredByMemberId, before.referredByMemberId))) return { error: BAD_REFERRER };
 
   await db.chiefGuest.update({
     where: { id: guestId },
     data: {
       ...rest,
       chapterId: chapterId ?? null,
+      referredByMemberId: referredByMemberId ?? null,
       visitedAt: visitedAt ? new Date(visitedAt) : null,
       displayOrder: displayOrder === "" || displayOrder === undefined ? null : displayOrder,
       isPublished: isPublished === "on",
     },
   });
 
-  await logActivity({ action: "chief_guest.updated", entity: "ChiefGuest", entityId: guestId });
+  await logActivity({
+    action: "chief_guest.updated",
+    entity: "ChiefGuest",
+    entityId: guestId,
+    metadata: { referredByMemberId: referredByMemberId ?? null, previousReferredByMemberId: before.referredByMemberId },
+  });
   revalidateChiefGuests();
   return { error: undefined };
 }

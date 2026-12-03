@@ -15,6 +15,10 @@ import {
   FileText,
   IndianRupee,
   ShieldCheck,
+  UsersRound,
+  UserPlus,
+  ShoppingBag,
+  Award,
   type LucideIcon,
 } from "lucide-react";
 import { requireMemberProfile } from "@/lib/auth/rbac";
@@ -32,6 +36,10 @@ const QUICK_ACTIONS: { href: string; label: string; hint: string; icon: LucideIc
   { href: "/member/thank-you-slips#record", label: "Add Thank You Slip", hint: "Record business received", icon: Receipt, primary: true },
   { href: "/member/one-to-ones#record", label: "Record 1-to-1", hint: "Log a one-to-one meeting", icon: Users, primary: true },
   { href: "/member/power-dates#record", label: "Add Power Date", hint: "Took a member to a contact", icon: Rocket, primary: true },
+  { href: "/member/conclaves#record", label: "Record Conclave", hint: "3+ members met together", icon: UsersRound, primary: true },
+  { href: "/member/visitors#record", label: "Record Visitor", hint: "Someone who could join BWF", icon: UserPlus, primary: true },
+  { href: "/member/consumers#record", label: "Record Consumer", hint: "End client with a project", icon: ShoppingBag, primary: true },
+  { href: "/member/chief-guests-brought#record", label: "Record Chief Guest", hint: "Leader you invited", icon: Award, primary: true },
   { href: "/member/meetings", label: "View Meetings", hint: "Upcoming chapter meetings", icon: CalendarDays },
   { href: "/member/points", label: "View My Points", hint: "Score & breakdown", icon: Trophy },
   { href: "/member/reports", label: "View My Activity", hint: "Weekly & period reports", icon: BarChart3 },

@@ -20,7 +20,7 @@ export function RecordConsumerForm() {
     <ActivityFormShell
       icon={ShoppingBag}
       title="Record a Consumer"
-      description="You brought an end consumer — someone with a real construction requirement, not a prospective member — to a meeting."
+      description="An end consumer — someone with a real construction requirement, not a prospective member — that you are introducing to BWF."
       formRef={formRef}
       action={formAction}
       pending={pending}
@@ -31,14 +31,14 @@ export function RecordConsumerForm() {
       <Field label="Consumer's name" htmlFor="cons-name">
         <input id="cons-name" name="name" required className={inputClass} />
       </Field>
-      <Field label="Company (optional)" htmlFor="cons-company">
-        <input id="cons-company" name="company" className={inputClass} />
+      <Field label="Mobile number" htmlFor="cons-phone">
+        <input id="cons-phone" name="phone" type="tel" required className={inputClass} />
       </Field>
-      <Field label="Phone (optional)" htmlFor="cons-phone">
-        <input id="cons-phone" name="phone" type="tel" className={inputClass} />
+      <Field label="Email (optional)" htmlFor="cons-email">
+        <input id="cons-email" name="email" type="email" className={inputClass} />
       </Field>
-      <Field label="Notes (optional)" htmlFor="cons-notes">
-        <input id="cons-notes" name="notes" placeholder="Their requirement" className={inputClass} />
+      <Field label="Site / project they are working on" htmlFor="cons-site">
+        <input id="cons-site" name="siteProject" required placeholder="e.g. 3-storey residence, Anna Nagar" className={inputClass} />
       </Field>
     </ActivityFormShell>
   );

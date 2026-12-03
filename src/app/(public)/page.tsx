@@ -26,7 +26,6 @@ export default function Home() {
       <Introduction />
       <WhyBwf />
       <Chapters />
-      <CalendarSection />
       <FindProfessional />
       <InsideBwf />
       <ChiefGuestsSection />
@@ -34,6 +33,8 @@ export default function Home() {
       <TestimonialsSection />
       <LatestInsights />
       <MembershipCta />
+      {/* Calendar is reference information for people already interested — last, right above the footer. */}
+      <CalendarSection />
     </>
   );
 }

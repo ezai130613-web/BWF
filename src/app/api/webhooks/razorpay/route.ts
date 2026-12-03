@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { finalizeRazorpayCheckout, verifyWebhookSignature } from "@/lib/payments/razorpay";
+import { verifyWebhookSignature } from "@/lib/payments/razorpay";
+import { finalizeAnyCheckout } from "@/lib/payments/visitor-razorpay";
 
 /**
  * Razorpay webhook (2026-11-03) — the backstop for a member who pays but
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   const linkId = event.payload?.payment_link?.entity?.id;
   if (event.event?.startsWith("payment_link.") && linkId) {
     // Errors propagate as 500 so Razorpay retries.
-    await finalizeRazorpayCheckout(linkId);
+    await finalizeAnyCheckout(linkId); // member or visitor checkout
   }
   return NextResponse.json({ ok: true });
 }

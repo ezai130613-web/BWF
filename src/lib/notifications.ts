@@ -270,3 +270,33 @@ Requirement: ${input.requirement}
 Follow up at /admin/chatbot.`,
   });
 }
+
+/**
+ * 2026-12-03 — an admin-created part-term membership fee link, sent to the
+ * member from the membership mailbox. The link is a Razorpay hosted page.
+ */
+export async function sendMembershipLinkEmail(input: {
+  memberName: string;
+  memberEmail: string;
+  months: number;
+  term: string;
+  amountInr: number;
+  url: string;
+}) {
+  const amount = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(input.amountInr);
+  await sendEmail({
+    ...membershipFromAddress(),
+    to: input.memberEmail,
+    subject: `Your BWF membership fee — ${input.months} months`,
+    text: `Hi ${input.memberName},
+
+Please pay your BWF membership fee for ${input.months} months (${input.term}) using the secure Razorpay link below.
+
+Amount: ${amount}
+Pay here: ${input.url}
+
+The link stays open for 7 days. Once you've paid, your payment is recorded automatically.
+
+— Builders World Forum`,
+  });
+}

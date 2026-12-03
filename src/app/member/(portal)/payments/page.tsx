@@ -236,7 +236,7 @@ export default async function MemberPaymentsPage({ searchParams }: { searchParam
               <tr key={p.id} className="align-top">
                 <td className={cn(tdClass, "whitespace-nowrap text-neutral-600")}>{formatShortDate(p.createdAt)}</td>
                 <td className={cn(tdClass, "text-neutral-900")}>
-                  {p.type === "MEMBERSHIP" ? "Annual membership" : "Meeting fee"}
+                  {p.type === "MEMBERSHIP" ? `Annual membership${p.membershipMonths ? ` (${p.membershipMonths} months)` : ""}` : "Meeting fee"}
                   {p.meeting ? <p className="text-xs text-neutral-500">At check-in: {p.meeting.title}</p> : null}
                 </td>
                 <td className={cn(tdClass, "text-neutral-700")}>

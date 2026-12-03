@@ -5,6 +5,21 @@ import { Button } from "@/components/ui/button";
 import { ChiefGuestsCarousel } from "@/components/marketing/chief-guests-carousel";
 import { ChiefGuestsSignedIn } from "@/components/marketing/chief-guests-signed-in";
 
+type ReferrerRow = {
+  name: string;
+  slug: string;
+  status: string;
+  chapter: { status: string };
+  company: { name: string };
+} | null;
+
+/** The "Referred by" tag — only for ACTIVE referrers; links to their profile only when that page is public. */
+function toReferrer(m: ReferrerRow) {
+  if (!m || m.status !== "ACTIVE") return null;
+  // Mirrors /members/[slug]: ACTIVE member in a non-draft chapter.
+  return { name: m.name, company: m.company.name, href: m.chapter.status !== "DRAFT" ? `/members/${m.slug}` : null };
+}
+
 /**
  * Reused on both the homepage and /chief-guest ("Leaders Who Have Joined Us") off the same
  * live ChiefGuest catalog — never duplicate the query/markup for a second copy. Defaults
@@ -24,6 +39,12 @@ export async function ChiefGuestsSection({
 }) {
   const guests = await db.chiefGuest.findMany({
     where: { isPublished: true },
+    include: {
+      // Only public-safe fields — no phone/email ever reach the page props.
+      referredByMember: {
+        select: { name: true, slug: true, status: true, chapter: { select: { status: true } }, company: { select: { name: true } } },
+      },
+    },
     orderBy: [{ displayOrder: "asc" }, { visitedAt: "desc" }, { createdAt: "desc" }],
   });
 
@@ -46,6 +67,7 @@ export async function ChiefGuestsSection({
                 company: g.company ?? "",
                 designation: g.designation,
                 photoUrl: g.photoUrl,
+                referrer: toReferrer(g.referredByMember),
               }))}
             />
           </ChiefGuestsSignedIn>

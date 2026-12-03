@@ -38,6 +38,7 @@ export default async function MemberActivityDrilldownPage({ params }: { params: 
     powerDatesJoined,
     conclavesOrganized,
     consumers,
+    visitorsRecorded,
     chiefGuests,
     inducted,
     adjustments,
@@ -64,6 +65,7 @@ export default async function MemberActivityDrilldownPage({ params }: { params: 
       orderBy: { metAt: "desc" },
     }),
     db.consumer.findMany({ where: { memberId }, orderBy: { metAt: "desc" } }),
+    db.memberVisitor.findMany({ where: { memberId }, orderBy: { metAt: "desc" } }),
     db.memberChiefGuest.findMany({ where: { memberId }, orderBy: { metAt: "desc" } }),
     db.member.findMany({ where: { referredByMemberId: memberId }, orderBy: { createdAt: "desc" } }),
     db.pointsAdjustment.findMany({ where: { memberId }, orderBy: { createdAt: "desc" } }),
@@ -246,7 +248,13 @@ export default async function MemberActivityDrilldownPage({ params }: { params: 
 
       <ActivitySection id="consumers" title="Consumers brought" empty="No Consumers recorded yet.">
         {consumers.map((c) => (
-          <Row key={c.id} left={c.company ? `${c.name} · ${c.company}` : c.name} right={c.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} />
+          <Row key={c.id} left={[c.name, c.siteProject ?? c.company].filter(Boolean).join(" · ")} right={c.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} />
+        ))}
+      </ActivitySection>
+
+      <ActivitySection id="visitors-recorded" title="Visitors recorded by the member (not scored)" empty="No Visitors recorded yet.">
+        {visitorsRecorded.map((v) => (
+          <Row key={v.id} left={`${v.name} · ${v.companyName} · ${v.phone}`} right={v.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} />
         ))}
       </ActivitySection>
 

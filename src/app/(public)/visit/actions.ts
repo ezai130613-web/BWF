@@ -4,6 +4,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { notifyVisitorRegistered } from "@/lib/notifications";
+import { createVisitorCheckout } from "@/lib/payments/visitor-razorpay";
+import { isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { rateLimit, getClientIp, TOO_MANY_REQUESTS_ERROR } from "@/lib/rate-limit";
 
 const optionalText = () => z.string().optional().transform((v) => v || undefined);
@@ -21,7 +23,11 @@ const registerSchema = z.object({
   purposeOfVisit: z.enum(["PROSPECTIVE_MEMBER", "END_CONSUMER", "CHIEF_GUEST"]).optional(),
   meetingOption: z.enum(["MEETING_ONLY", "MEETING_BREAKFAST"]).optional(),
   paymentScreenshotUrl: optionalText(),
+  /** "RAZORPAY" = pay online now; anything else = QR / bank transfer with an optional screenshot (as before). */
+  payMethod: z.enum(["RAZORPAY", "QR"]).optional(),
 });
+
+export type RegisterVisitorState = { error?: string; success?: boolean; checkoutUrl?: string; paymentFailed?: boolean };
 
 /**
  * No permission check — public registration endpoint (brief §23: online
@@ -30,9 +36,9 @@ const registerSchema = z.object({
  * load and submit — mirrors submitApplication's availability re-check.
  */
 export async function registerVisitor(
-  _prevState: { error?: string; success?: boolean } | undefined,
+  _prevState: RegisterVisitorState | undefined,
   formData: FormData,
-) {
+): Promise<RegisterVisitorState> {
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input.", success: false };
 
@@ -42,7 +48,11 @@ export async function registerVisitor(
   const allowed = await rateLimit(`visitor:${ip}`, { limit: 20, windowSeconds: 3600 });
   if (!allowed) return { error: TOO_MANY_REQUESTS_ERROR, success: false };
 
-  const { meetingId, ...rest } = parsed.data;
+  const { meetingId, payMethod, ...rest } = parsed.data;
+  const payOnline = payMethod === "RAZORPAY";
+  if (payOnline && (!isRazorpayConfigured() || !rest.meetingOption)) {
+    return { error: "Online payment isn't available right now — please pay by QR or bank transfer.", success: false };
+  }
 
   // Captured for the confirmation email below — kept outside the branch
   // block so it's still in scope after registration succeeds.
@@ -56,7 +66,8 @@ export async function registerVisitor(
     confirmation = { title: meeting.title, startsAt: meeting.startsAt, venue: meeting.venue };
   }
 
-  await db.visitor.create({ data: { ...rest, meetingId } });
+  // An online payer has no screenshot to upload.
+  const visitor = await db.visitor.create({ data: { ...rest, paymentScreenshotUrl: payOnline ? undefined : rest.paymentScreenshotUrl, meetingId } });
 
   if (confirmation) {
     // Backlog #35 — the Visitor row above is already committed; a failed
@@ -78,5 +89,19 @@ export async function registerVisitor(
   }
 
   revalidatePath("/admin/visitors");
+
+  if (payOnline && rest.meetingOption) {
+    // The registration above is saved whatever happens here — a failed link
+    // must never lose the visitor; they are told to pay by QR instead.
+    try {
+      const checkout = await createVisitorCheckout(visitor.id, rest.meetingOption);
+      if (checkout.url) return { error: undefined, success: true, checkoutUrl: checkout.url };
+      console.error("createVisitorCheckout:", checkout.error);
+    } catch (error) {
+      console.error("createVisitorCheckout failed (registration still saved):", error);
+    }
+    return { error: undefined, success: true, paymentFailed: true };
+  }
+
   return { error: undefined, success: true };
 }

@@ -83,6 +83,17 @@ export default async function VisitorDetailPage({ params }: { params: Promise<{ 
             </dl>
           </div>
 
+          {visitor.paidOnlineAt ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+              <h2 className="text-sm font-semibold text-emerald-900">Paid online (Razorpay)</h2>
+              <p className="mt-2 text-sm text-emerald-900">
+                ₹{Number(visitor.paidOnlineAmountInr ?? 0).toLocaleString("en-IN")} on{" "}
+                {visitor.paidOnlineAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                {visitor.razorpayPaymentId ? ` · Razorpay payment ${visitor.razorpayPaymentId}` : ""}
+              </p>
+            </div>
+          ) : null}
+
           {visitor.paymentScreenshotUrl ? (
             <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-6">
               <h2 className="text-sm font-semibold text-neutral-900">Payment screenshot</h2>

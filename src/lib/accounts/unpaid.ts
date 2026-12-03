@@ -170,7 +170,7 @@ export async function getMemberUnpaidSummary(memberId: string) {
       company: { select: { name: true } },
       payments: {
         orderBy: { actualPaymentDate: "desc" },
-        select: { id: true, type: true, status: true, method: true, amountPaidInr: true, actualPaymentDate: true, monthsCovered: true, membershipYear: true },
+        select: { id: true, type: true, status: true, method: true, amountPaidInr: true, actualPaymentDate: true, monthsCovered: true, membershipYear: true, membershipMonths: true },
       },
     },
   });

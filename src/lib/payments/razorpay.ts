@@ -51,7 +51,7 @@ function authHeader(): string {
   return `Basic ${Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString("base64")}`;
 }
 
-type RazorpayLink = {
+export type RazorpayLink = {
   id: string;
   short_url: string;
   status: "created" | "partially_paid" | "paid" | "expired" | "cancelled";
@@ -61,7 +61,7 @@ type RazorpayLink = {
   payments: { payment_id: string; amount: number; status: string }[] | null;
 };
 
-async function razorpay<T>(path: string, init?: RequestInit): Promise<T> {
+export async function razorpay<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
     headers: { Authorization: authHeader(), "Content-Type": "application/json", ...init?.headers },
@@ -196,6 +196,8 @@ export async function finalizeRazorpayCheckout(linkId: string): Promise<Finalize
         memberId: checkout.memberId,
         type: checkout.type,
         membershipYear: checkout.membershipYear,
+        // Part-term membership link created by an admin (null = normal 12 months).
+        membershipMonths: checkout.type === "MEMBERSHIP" ? checkout.membershipMonths : null,
         numberOfMonths: checkout.numberOfMonths,
         meetingDates: checkout.meetingDates,
         monthsCovered: checkout.type === "MEETING" ? monthsOfDates(dates) : [],
@@ -208,7 +210,10 @@ export async function finalizeRazorpayCheckout(linkId: string): Promise<Finalize
         reference: captured?.payment_id ?? linkId,
         status: "APPROVED",
         reviewedAt: now,
-        reviewRemarks: "Paid online via Razorpay — approved automatically.",
+        reviewRemarks:
+          checkout.type === "MEMBERSHIP" && checkout.membershipMonths
+            ? `Paid online via Razorpay (${checkout.membershipMonths}-month membership link) — approved automatically.`
+            : "Paid online via Razorpay — approved automatically.",
         overlapsApprovedCoverage: overlaps,
         idempotencyKey: `rzp:${linkId}`,
       },
@@ -237,11 +242,12 @@ export async function finalizeRazorpayCheckout(linkId: string): Promise<Finalize
  * about each one. A UPI payer often never returns to the browser, and if the
  * webhook is missing or misconfigured nothing else would ever record the
  * payment (11 paid in Razorpay, 6 on the site). Idempotent — finalize only
- * creates a Payment once. Looks back 7 days (links expire after 24h).
+ * creates a Payment once. Looks back 10 days (member links expire after 24h; admin-created part-term
+ * membership links, see razorpay-admin.ts, after 7 days).
  */
 export async function reconcileRazorpayCheckouts(): Promise<{ checked: number; recorded: number; failed: number }> {
   if (!isRazorpayConfigured()) return { checked: 0, recorded: 0, failed: 0 };
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const since = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
   const open = await db.razorpayCheckout.findMany({
     where: { status: "CREATED", createdAt: { gte: since } },
     select: { linkId: true },

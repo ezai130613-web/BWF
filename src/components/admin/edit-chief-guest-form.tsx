@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { updateChiefGuest } from "@/app/admin/(dashboard)/chief-guests/actions";
 import { MediaUploadField } from "@/components/ui/media-upload-field";
+import { ReferrerMemberPicker, type ReferrerOption } from "@/components/admin/referrer-member-picker";
 import type { ChiefGuest } from "@/generated/prisma/client";
 
 const initialState: { error?: string } = {};
@@ -14,7 +15,7 @@ function toDateInputValue(date: Date | null) {
   return date.toISOString().slice(0, 10);
 }
 
-export function EditChiefGuestForm({ guest, chapters }: { guest: ChiefGuest; chapters: Option[] }) {
+export function EditChiefGuestForm({ guest, chapters, members }: { guest: ChiefGuest; chapters: Option[]; members: ReferrerOption[] }) {
   const [state, formAction, pending] = useActionState(updateChiefGuest, initialState);
 
   return (
@@ -81,6 +82,7 @@ export function EditChiefGuestForm({ guest, chapters }: { guest: ChiefGuest; cha
           className="rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
         />
       </label>
+      <ReferrerMemberPicker members={members} defaultValue={guest.referredByMemberId} />
       <div className="sm:col-span-2">
         <MediaUploadField label="Photograph" name="photoUrl" kind="image" defaultValue={guest.photoUrl} />
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { PhotoSlot } from "@/components/ui/photo-slot";
 
 type Guest = {
@@ -9,6 +10,8 @@ type Guest = {
   company: string;
   designation: string | null;
   photoUrl: string | null;
+  /** The member who invited this guest (ACTIVE members only); href is null when their profile isn't public. */
+  referrer: { name: string; company: string; href: string | null } | null;
 };
 
 /**
@@ -49,6 +52,19 @@ export function ChiefGuestsCarousel({ guests }: { guests: Guest[] }) {
               <p className="font-display text-lg text-ivory-100">{guest.name}</p>
               {guest.designation ? <p className="mt-1 text-sm text-gold-400">{guest.designation}</p> : null}
               <p className="text-sm text-slate-400">{guest.company}</p>
+              {guest.referrer ? (
+                <p className="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-full border border-gold-500/40 px-3 py-1 text-xs text-gold-300">
+                  <span className="text-slate-400">Referred by</span>
+                  {guest.referrer.href ? (
+                    <Link href={guest.referrer.href} className="font-medium hover:text-gold-400 hover:underline">
+                      {guest.referrer.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{guest.referrer.name}</span>
+                  )}
+                  <span className="text-slate-400">· {guest.referrer.company}</span>
+                </p>
+              ) : null}
             </div>
           </div>
         ))}

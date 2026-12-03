@@ -22,11 +22,11 @@ export default async function MemberConsumersPage() {
         </div>
         <div className="xl:col-span-2">
           <Card title={`Consumers brought (${consumers.length})`} bodyClassName="px-5 pb-1 pt-0 sm:px-6">
-            <DataTable head={["Name", "Company", "Phone", "Date"]} empty={consumers.length === 0 ? "No consumers recorded yet." : null}>
+            <DataTable head={["Name", "Site / project", "Phone", "Date"]} empty={consumers.length === 0 ? "No consumers recorded yet." : null}>
               {consumers.map((c) => (
                 <tr key={c.id}>
                   <td className={`${tdClass} font-medium text-neutral-900`}>{c.name}</td>
-                  <td className={`${tdClass} text-neutral-600`}>{c.company ?? "—"}</td>
+                  <td className={`${tdClass} text-neutral-600`}>{c.siteProject ?? c.company ?? "—"}</td>
                   <td className={`${tdClass} text-neutral-600`}>{c.phone ?? "—"}</td>
                   <td className={`${tdClass} whitespace-nowrap text-neutral-500`}>{formatShortDate(c.metAt)}</td>
                 </tr>

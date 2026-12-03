@@ -45,6 +45,8 @@ export type LedgerRow = {
   proofUrl: string | null;
   /** How it was paid (member payments): screenshot, Razorpay, cash, bank transfer… */
   methodLabel: string | null;
+  /** Raw payment method (e.g. UPI, PROOF_UPLOAD) — used to decide whether Delete / Undo approval apply. */
+  method: string;
   /** Member payments only — null for visitor payments. */
   memberId: string | null;
   paymentType: "MEETING" | "MEMBERSHIP" | null;
@@ -160,7 +162,7 @@ export async function getLedgerRows(filters: LedgerFilters, limit?: number): Pro
       meetingDate: p.meeting?.startsAt ?? null,
       purpose:
         p.type === "MEMBERSHIP"
-          ? `Annual membership — ${p.membershipYear}`
+          ? `Annual membership — ${p.membershipYear}${p.membershipMonths ? ` (${p.membershipMonths} months)` : ""}`
           : `Meeting fee — ${p.meetingDates.length ? `${p.meetingDates.length} meeting(s): ${formatMeetingDates(p.meetingDates)}` : formatMonthsCovered(p.monthsCovered) || `${p.numberOfMonths} month(s)`}`,
       amountInr: Number(p.amountPaidInr),
       expectedAmountInr: p.expectedAmountInr === null ? null : Number(p.expectedAmountInr),
@@ -172,6 +174,7 @@ export async function getLedgerRows(filters: LedgerFilters, limit?: number): Pro
       reviewRemarks: p.reviewRemarks,
       proofUrl: p.proofUrl,
       methodLabel: PAYMENT_METHOD_LABELS[p.method] ?? null,
+      method: p.method as string,
       memberId: p.memberId,
       paymentType: p.type,
       invoice: p.invoice,
@@ -194,6 +197,7 @@ export async function getLedgerRows(filters: LedgerFilters, limit?: number): Pro
       reviewRemarks: p.reviewRemarks,
       proofUrl: p.proofUrl,
       methodLabel: p.method === "PROOF_UPLOAD" ? null : (PAYMENT_METHOD_LABELS[p.method] ?? null),
+      method: p.method as string,
       memberId: null,
       paymentType: null,
       invoice: null,

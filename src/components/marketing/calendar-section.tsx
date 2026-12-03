@@ -8,7 +8,7 @@ export async function CalendarSection() {
   const { items, todayKey } = await getCalendarItems({ admin: false });
 
   return (
-    <section className="bg-emerald-950 py-24">
+    <section className="border-t border-emerald-700/40 bg-emerald-950 py-24">
       <Container>
         <SectionLabel>Calendar</SectionLabel>
         <p className="mt-6 max-w-xl font-display text-3xl leading-snug text-ivory-100 sm:text-4xl">

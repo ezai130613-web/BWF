@@ -11,6 +11,9 @@ import { getRemarksForMembers } from "@/lib/remarks";
 import { ExportButton } from "@/components/admin/export-button";
 import { ExpectedAmountNote } from "@/components/admin/expected-amount-note";
 import { InvoiceActions } from "@/components/admin/invoice-actions";
+import { DeletePaymentButton } from "@/components/admin/delete-payment-button";
+import { UndoApprovalButton } from "@/components/admin/undo-approval-button";
+import { canDeletePayment, canUndoApproval } from "@/lib/payments/manual";
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -180,7 +183,7 @@ export default async function PaymentsPage({
                 </p>
                 <p className="text-xs text-neutral-500">
                   <span className={payment.type === "MEMBERSHIP" ? "font-medium text-indigo-700" : "font-medium text-emerald-700"}>
-                    {payment.type === "MEMBERSHIP" ? "Annual membership" : "Meeting fee"}
+                    {payment.type === "MEMBERSHIP" ? `Annual membership${payment.membershipMonths ? ` (${payment.membershipMonths} months)` : ""}` : "Meeting fee"}
                   </span>
                   {" · "}
                   {payment.meeting
@@ -235,6 +238,12 @@ export default async function PaymentsPage({
 
             {canApprove ? <PaymentReviewActions paymentId={payment.id} status={payment.status} type={payment.type} /> : null}
             {canApprove && payment.status === "APPROVED" ? <InvoiceActions paymentId={payment.id} invoice={payment.invoice} /> : null}
+            {canApprove && (canUndoApproval(payment.method, payment.status) || canDeletePayment(payment.method, payment.status)) ? (
+              <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2 border-t border-neutral-100 pt-3">
+                {canUndoApproval(payment.method, payment.status) ? <UndoApprovalButton kind="member" id={payment.id} /> : null}
+                {canDeletePayment(payment.method, payment.status) ? <DeletePaymentButton kind="member" id={payment.id} invoice={payment.invoice} /> : null}
+              </div>
+            ) : null}
           </div>
         ))}
         {payments.length === 0 ? (

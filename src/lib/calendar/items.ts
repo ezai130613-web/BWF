@@ -83,7 +83,8 @@ export async function getCalendarItems(opts: { admin: boolean }): Promise<{ item
       const end = e.endsAt && e.endsAt > e.startsAt ? e.endsAt : e.startsAt;
       return {
         id: `event-${e.id}`,
-        kind: "event",
+        // Admin entries marked MEETING get the meeting colour/label on the calendar.
+        kind: e.kind === "MEETING" ? "meeting" : "event",
         title: e.title,
         startKey: istDayKey(e.startsAt),
         endKey: istDayKey(end),

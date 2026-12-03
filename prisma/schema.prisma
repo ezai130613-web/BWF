@@ -525,6 +525,10 @@ model Member {
   rosterScores          RosterScore[]
   consumersBrought      Consumer[]
   chiefGuestsBrought    MemberChiefGuest[]
+  /// 2026-12-03 — visitors this member recorded (record-a-visitor tile).
+  visitorsBrought       MemberVisitor[]
+  /// 2026-12-03 — public Chief Guests this member is credited as having referred.
+  referredChiefGuests   ChiefGuest[]          @relation("ChiefGuestReferrer")
 
   // QR Code / Attendance / Payment system (2026-09-17)
   attendances       Attendance[]
@@ -1230,6 +1234,12 @@ model Visitor {
   /// confirmation copy says "our team will verify your registration and
   /// payment", i.e. verification happens after, not a hard submit gate).
   paymentScreenshotUrl String?
+  /// 2026-12-03 — set once a Razorpay payment for this registration is confirmed
+  /// (see VisitorCheckout). Null = not paid online (QR screenshot path, or unpaid).
+  paidOnlineAt         DateTime?
+  paidOnlineAmountInr  Decimal?              @db.Decimal(10, 2)
+  razorpayPaymentId    String?
+  checkouts            VisitorCheckout[]
 
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -1346,7 +1356,10 @@ model Payment {
   /// MEMBERSHIP only — the membership TERM this annual subscription is for,
   /// identified by the calendar year the term starts in (member joined Feb
   /// 2025 → 2025 = Feb 2025–Jan 2026, 2026 = Feb 2026–Jan 2027). Null for MEETING payments, which use monthsCovered.
-  membershipYear Int?
+  membershipYear   Int?
+  /// MEMBERSHIP only — null means the normal 12-month term. Set (e.g. 6) when
+  /// Accounts issued a part-term membership link for a specific member.
+  membershipMonths Int?
 
   /// The Attendance row this was submitted alongside, when known — nullable
   /// because the spec explicitly allows a payment submitted later, after
@@ -1495,11 +1508,16 @@ model RazorpayCheckout {
   memberId String
   member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
-  type           PaymentType
-  membershipYear Int?
-  meetingDates   DateTime[]  @db.Date
-  numberOfMonths Int         @default(0)
-  amountInr      Decimal     @db.Decimal(10, 2)
+  type             PaymentType
+  membershipYear   Int?
+  /// 2026-12-03 — part-term membership (e.g. 6) created by an admin; null = 12 months.
+  membershipMonths Int?
+  /// Set when an admin created this link for the member (admin-set amount, longer expiry).
+  createdByUserId  String?
+  adminNote        String?
+  meetingDates     DateTime[]  @db.Date
+  numberOfMonths   Int         @default(0)
+  amountInr        Decimal     @db.Decimal(10, 2)
 
   /// "plink_…" and its hosted short URL.
   linkId  String @unique
@@ -1515,6 +1533,28 @@ model RazorpayCheckout {
 
   @@index([memberId])
   @@map("razorpay_checkouts")
+}
+
+/// 2026-12-03 — a Razorpay Payment Link a public visitor (from /visit) opened to
+/// pay the meeting fee. Mirrors RazorpayCheckout; once Razorpay confirms it, the
+/// Visitor row is stamped paidOnlineAt/razorpayPaymentId (exactly once).
+model VisitorCheckout {
+  id        String  @id @default(cuid())
+  visitorId String
+  visitor   Visitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+
+  amountInr         Decimal @db.Decimal(10, 2)
+  linkId            String  @unique
+  linkUrl           String
+  /// CREATED → PAID | EXPIRED | CANCELLED
+  status            String  @default("CREATED")
+  razorpayPaymentId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([visitorId])
+  @@map("visitor_checkouts")
 }
 
 // ---------------------------------------------------------------------------
@@ -1711,6 +1751,11 @@ model ChiefGuest {
   /// code needed to keep newly-added guests floating to the top.
   displayOrder Int?
 
+  /// 2026-12-03 — the member who invited this guest; shown on the public site as
+  /// a small "Referred by <member>, <company>" tag.
+  referredByMemberId String?
+  referredByMember   Member? @relation("ChiefGuestReferrer", fields: [referredByMemberId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1719,6 +1764,7 @@ model ChiefGuest {
 
   @@index([chapterId])
   @@index([isPublished])
+  @@index([referredByMemberId])
   @@map("chief_guests")
 }
 
@@ -1889,12 +1935,15 @@ model PowerDate {
 /// A BWF member brought an end consumer (someone with a real construction
 /// requirement, not a prospective member) to a meeting.
 model Consumer {
-  id      String   @id @default(cuid())
-  name    String
-  company String?
-  phone   String?
-  notes   String?
-  metAt   DateTime @default(now())
+  id          String   @id @default(cuid())
+  name        String
+  company     String?
+  phone       String?
+  /// 2026-12-03 — optional email and the site / project the consumer is working on.
+  email       String?
+  siteProject String?
+  notes       String?
+  metAt       DateTime @default(now())
 
   memberId String
   member   Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
@@ -1926,6 +1975,31 @@ model MemberChiefGuest {
 
   @@index([memberId])
   @@map("member_chief_guests")
+}
+
+/// 2026-12-03 — a member recorded a prospective member (a "visitor") they
+/// invited. Separate from the public-form `Visitor` funnel model and from
+/// Consumer (an end customer) — see the member dashboard's Record Visitor tile.
+model MemberVisitor {
+  id               String   @id @default(cuid())
+  name             String
+  phone            String
+  email            String?
+  companyName      String
+  /// What the company does (short).
+  businessActivity String
+  /// Longer description / what they deal with.
+  description      String?
+  metAt            DateTime @default(now())
+
+  memberId String
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([memberId])
+  @@map("member_visitors")
 }
 
 /// 3+ BWF members meeting together — genuinely needs a real participant
@@ -2041,8 +2115,17 @@ model PointsAdjustment {
 /// 2026-11-09 client request — events/activities the admin team adds to the
 /// homepage calendar, alongside the chapter meetings (which come from the
 /// Meeting table and are not duplicated here). `chapterId` null = BWF-wide.
+/// 2026-12-03 — how an admin-added calendar entry is labelled/coloured. A MEETING
+/// here is a calendar entry only (colour + label); real chapter meetings
+/// (check-in, payments, visitor registration) are still created on /admin/meetings.
+enum CalendarEntryKind {
+  EVENT
+  MEETING
+}
+
 model CalendarEvent {
-  id          String  @id @default(cuid())
+  id          String            @id @default(cuid())
+  kind        CalendarEntryKind @default(EVENT)
   title       String
   description String?
   location    String?
@@ -2758,8 +2841,8 @@ model PaymentFollowUp {
   member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   /// "MEETING" (monthly fee) or "MEMBERSHIP" (annual fee).
-  feeType String
-  note    String
+  feeType        String
+  note           String
   /// Optional: when to follow up next.
   nextFollowUpOn DateTime?
 

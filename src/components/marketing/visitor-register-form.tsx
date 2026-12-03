@@ -1,15 +1,12 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { registerVisitor } from "@/app/(public)/visit/actions";
+import { useActionState, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { registerVisitor, type RegisterVisitorState } from "@/app/(public)/visit/actions";
 import { trackEvent } from "@/lib/analytics";
-import { TrackedAnchor } from "@/components/analytics/tracked-anchor";
-import { Button } from "@/components/ui/button";
 import { BankPaymentDetails } from "@/components/marketing/bank-payment-details";
 
-const initialState: { error?: string; success?: boolean } = {};
-
-const WHATSAPP_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
+const initialState: RegisterVisitorState = {};
 
 type Option = { id: string; name: string };
 
@@ -28,6 +25,7 @@ export function VisitorRegisterForm({
   bankIfsc,
   upiId,
   bankName,
+  razorpayEnabled = false,
 }: {
   categories: Option[];
   chapters?: Option[];
@@ -44,40 +42,36 @@ export function VisitorRegisterForm({
   bankIfsc?: string | null;
   upiId?: string | null;
   bankName?: string | null;
+  /** True when Razorpay keys are configured — shows "Pay online" as the main payment option. */
+  razorpayEnabled?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(registerVisitor, initialState);
+  const router = useRouter();
+  const [payMethod, setPayMethod] = useState<"RAZORPAY" | "QR">(razorpayEnabled ? "RAZORPAY" : "QR");
 
   useEffect(() => {
-    if (state?.success) {
-      trackEvent("visitor_registration", { meetingId });
+    if (!state?.success) return;
+    trackEvent("visitor_registration", { meetingId });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (state.checkoutUrl) {
+      // Off to Razorpay's hosted page; it returns via /api/payments/razorpay/return → /visit/thank-you.
+      window.location.href = state.checkoutUrl;
+    } else {
+      router.push(state.paymentFailed ? "/visit/thank-you?payment=failed" : "/visit/thank-you");
     }
-  }, [state?.success, meetingId]);
+  }, [state?.success, state?.checkoutUrl, state?.paymentFailed, meetingId, router]);
 
   if (state?.success) {
     return (
-      <div className="rounded-sm border border-gold-500/40 p-8 text-center">
-        <p className="font-display text-2xl text-ivory-100">Your BWF Visit Request Has Been Received.</p>
-        <p className="mt-3 text-sm text-slate-400">
-          Thank you for registering to visit Builders World Forum. Our team will verify your
-          registration and payment and share your chapter meeting details with you.
+      <div className="rounded-sm border border-gold-500/40 p-8 text-center" role="status">
+        <p className="font-display text-2xl text-ivory-100">
+          {state.checkoutUrl ? "Registered — taking you to Razorpay…" : "Thank you — your submission has been received."}
         </p>
-        <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-          {WHATSAPP_NUMBER ? (
-            <TrackedAnchor
-              eventName="whatsapp_click"
-              eventParams={{ location: "visit_confirmation" }}
-              href={`https://wa.me/${WHATSAPP_NUMBER}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-gold-500/60 px-6 py-3 text-sm font-medium text-ivory-100 hover:border-gold-400 hover:text-gold-300"
-            >
-              Message BWF on WhatsApp
-            </TrackedAnchor>
-          ) : null}
-          <Button href="/chapters" variant="primary">
-            Explore BWF Chapters
-          </Button>
-        </div>
+        <p className="mt-3 text-sm text-slate-400">
+          {state.checkoutUrl
+            ? "Please complete your payment on the Razorpay page. Don't close this window."
+            : "One moment — opening your confirmation page."}
+        </p>
       </div>
     );
   }
@@ -222,6 +216,28 @@ export function VisitorRegisterForm({
         </label>
       </div>
 
+      <input type="hidden" name="payMethod" value={payMethod} />
+      {razorpayEnabled ? (
+        <fieldset className="rounded-sm border border-emerald-700 p-5">
+          <legend className="px-2 text-sm font-medium text-ivory-100">How would you like to pay?</legend>
+          <label className="flex cursor-pointer items-start gap-3 py-1.5 text-sm text-slate-300">
+            <input type="radio" name="payMethodChoice" checked={payMethod === "RAZORPAY"} onChange={() => setPayMethod("RAZORPAY")} className="mt-1 accent-gold-500" />
+            <span>
+              <span className="font-medium text-ivory-100">Pay online with Razorpay</span> (recommended)
+              <span className="block text-xs text-slate-500">UPI, cards or net banking — nothing to upload; your payment is confirmed automatically.</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-3 py-1.5 text-sm text-slate-300">
+            <input type="radio" name="payMethodChoice" checked={payMethod === "QR"} onChange={() => setPayMethod("QR")} className="mt-1 accent-gold-500" />
+            <span>
+              <span className="font-medium text-ivory-100">Pay by QR / bank transfer</span>
+              <span className="block text-xs text-slate-500">Scan the QR, then upload your payment screenshot.</span>
+            </span>
+          </label>
+        </fieldset>
+      ) : null}
+
+      {payMethod === "QR" ? (
       <BankPaymentDetails
         qrCodeUrl={qrCodeUrl ?? null}
         accountName={bankAccountName ?? null}
@@ -231,6 +247,7 @@ export function VisitorRegisterForm({
         bankName={bankName ?? null}
         screenshotFieldName="paymentScreenshotUrl"
       />
+      ) : null}
 
       {state?.error ? <p className="text-sm text-red-400">{state.error}</p> : null}
 
@@ -239,7 +256,7 @@ export function VisitorRegisterForm({
         disabled={pending}
         className="self-start rounded-full bg-gold-500 px-6 py-2.5 text-sm font-medium text-emerald-950 hover:bg-gold-400 disabled:opacity-50"
       >
-        {pending ? "Registering…" : "Register My Visit"}
+        {pending ? "Submitting…" : payMethod === "RAZORPAY" ? "Register & Pay Online" : "Register My Visit"}
       </button>
     </form>
   );

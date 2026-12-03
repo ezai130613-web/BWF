@@ -46,6 +46,7 @@ export default async function VisitorsPage() {
               <th className="px-4 py-3 font-medium">Category</th>
               <th className="px-4 py-3 font-medium">Chapter</th>
               <th className="px-4 py-3 font-medium">Registered for</th>
+              <th className="px-4 py-3 font-medium">Payment</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Registered</th>
               <th className="px-4 py-3" />
@@ -58,6 +59,17 @@ export default async function VisitorsPage() {
                 <td className="px-4 py-3 text-neutral-600">{v.category.name}</td>
                 <td className="px-4 py-3 text-neutral-600">{v.chapter.name}</td>
                 <td className="px-4 py-3 text-neutral-600">{v.meeting?.title ?? "—"}</td>
+                <td className="px-4 py-3 text-xs text-neutral-600">
+                  {v.paidOnlineAt ? (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+                      Paid online ₹{Number(v.paidOnlineAmountInr ?? 0).toLocaleString("en-IN")} (Razorpay) · {v.paidOnlineAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+                    </span>
+                  ) : v.paymentScreenshotUrl ? (
+                    "Screenshot uploaded"
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[v.status]}`}>
                     {v.status.replace(/_/g, " ")}
@@ -73,7 +85,7 @@ export default async function VisitorsPage() {
             ))}
             {visitors.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400">
+                <td colSpan={8} className="px-4 py-8 text-center text-neutral-400">
                   No visitor registrations yet.
                 </td>
               </tr>

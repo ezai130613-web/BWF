@@ -13,6 +13,9 @@ import { InvoiceActions } from "@/components/admin/invoice-actions";
 import { RazorpaySyncButton } from "@/components/admin/razorpay-sync-button";
 import { InvoiceAutoSendSwitch } from "@/components/admin/invoice-auto-send-switch";
 import { getBooleanSetting } from "@/lib/settings";
+import { DeletePaymentButton } from "@/components/admin/delete-payment-button";
+import { UndoApprovalButton } from "@/components/admin/undo-approval-button";
+import { canDeletePayment, canUndoApproval } from "@/lib/payments/manual";
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const PAGE_LIMIT = 200;
@@ -185,6 +188,14 @@ export default async function AccountsPage({
                   ) : null}
                   {canApprove && row.type === "MEMBER" && row.status === "APPROVED" ? (
                     <InvoiceActions paymentId={row.id} invoice={row.invoice} />
+                  ) : null}
+                  {canApprove && (canUndoApproval(row.method, row.status) || canDeletePayment(row.method, row.status)) ? (
+                    <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2 border-t border-neutral-100 pt-3">
+                      {canUndoApproval(row.method, row.status) ? <UndoApprovalButton kind={row.type === "MEMBER" ? "member" : "visitor"} id={row.id} /> : null}
+                      {canDeletePayment(row.method, row.status) ? (
+                        <DeletePaymentButton kind={row.type === "MEMBER" ? "member" : "visitor"} id={row.id} invoice={row.type === "MEMBER" ? row.invoice : null} />
+                      ) : null}
+                    </div>
                   ) : null}
                 </td>
                 <td className="px-4 py-3">

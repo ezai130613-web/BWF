@@ -35,7 +35,7 @@ export default async function AdminCalendarPage() {
       <CalendarView items={items} todayKey={todayKey} variant="admin" />
 
       <div className="rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-sm">
-        <h2 className="text-sm font-semibold text-neutral-900">Add an event or activity</h2>
+        <h2 className="text-sm font-semibold text-neutral-900">Add an event or meeting</h2>
         <div className="mt-4">
           <CalendarEventForm chapters={chapters} />
         </div>
@@ -49,7 +49,12 @@ export default async function AdminCalendarPage() {
             <details key={e.id} id={`event-${e.id}`} className="group px-4 py-3">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm">
                 <span className="flex flex-col">
-                  <span className="font-medium text-neutral-900">{e.title}</span>
+                  <span className="flex items-center gap-2 font-medium text-neutral-900">
+                    {e.title}
+                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${e.kind === "MEETING" ? "bg-emerald-800 text-ivory-100" : "bg-gold-400/25 text-emerald-950"}`}>
+                      {e.kind === "MEETING" ? "Meeting" : "Event"}
+                    </span>
+                  </span>
                   <span className="text-neutral-500">
                     {e.startsAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })}
                     {e.allDay ? " · all day" : ""} · {chapters.find((c) => c.id === e.chapterId)?.name ?? "All chapters"}
@@ -68,6 +73,7 @@ export default async function AdminCalendarPage() {
                   chapters={chapters}
                   event={{
                     id: e.id,
+                    kind: e.kind,
                     title: e.title,
                     description: e.description ?? "",
                     location: e.location ?? "",

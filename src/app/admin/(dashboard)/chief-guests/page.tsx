@@ -8,13 +8,19 @@ import { ExportButton } from "@/components/admin/export-button";
 export default async function ChiefGuestsPage() {
   await requirePermission("chief_guests:manage");
 
-  const [guests, chapters] = await Promise.all([
+  const [guests, chapters, members] = await Promise.all([
     db.chiefGuest.findMany({
-      include: { chapter: true },
+      include: { chapter: true, referredByMember: { select: { name: true, company: { select: { name: true } } } } },
       orderBy: [{ displayOrder: "asc" }, { visitedAt: "desc" }, { createdAt: "desc" }],
     }),
     db.chapter.findMany({ orderBy: { name: "asc" } }),
+    db.member.findMany({
+      where: { status: "ACTIVE" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, company: { select: { name: true } } },
+    }),
   ]);
+  const referrerOptions = members.map((m) => ({ id: m.id, label: `${m.name} — ${m.company.name}` }));
 
   return (
     <div className="flex flex-col gap-8">
@@ -37,6 +43,7 @@ export default async function ChiefGuestsPage() {
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Company</th>
               <th className="px-4 py-3 font-medium">Chapter</th>
+              <th className="px-4 py-3 font-medium">Referred by</th>
               <th className="px-4 py-3 font-medium">Date visited</th>
               <th className="px-4 py-3 font-medium">Order</th>
               <th className="px-4 py-3 font-medium">Homepage</th>
@@ -49,6 +56,9 @@ export default async function ChiefGuestsPage() {
                 <td className="px-4 py-3 text-neutral-900">{g.name}</td>
                 <td className="px-4 py-3 text-neutral-600">{g.company}</td>
                 <td className="px-4 py-3 text-neutral-600">{g.chapter?.name ?? "—"}</td>
+                <td className="px-4 py-3 text-neutral-600">
+                  {g.referredByMember ? `${g.referredByMember.name}, ${g.referredByMember.company.name}` : "—"}
+                </td>
                 <td className="px-4 py-3 text-neutral-600">{g.visitedAt ? g.visitedAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }) : "—"}</td>
                 <td className="px-4 py-3 text-neutral-600">{g.displayOrder ?? "—"}</td>
                 <td className="px-4 py-3">
@@ -69,7 +79,7 @@ export default async function ChiefGuestsPage() {
             ))}
             {guests.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-neutral-400">
+                <td colSpan={8} className="px-4 py-8 text-center text-neutral-400">
                   No Chief Guests added yet.
                 </td>
               </tr>
@@ -78,7 +88,7 @@ export default async function ChiefGuestsPage() {
         </table>
       </div>
 
-      <CreateChiefGuestForm chapters={chapters} />
+      <CreateChiefGuestForm chapters={chapters} members={referrerOptions} />
     </div>
   );
 }

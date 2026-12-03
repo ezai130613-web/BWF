@@ -2,7 +2,8 @@ import Link from "next/link";
 import { PAYMENT_METHOD_LABELS, paymentCoverageLabel } from "@/lib/payments/dates";
 import { getPaymentsScope, getUserPermissionKeys, requireAdminSession } from "@/lib/auth/rbac";
 import { DeletePaymentButton } from "@/components/admin/delete-payment-button";
-import { isManualMethod } from "@/lib/payments/manual";
+import { canDeletePayment, canUndoApproval } from "@/lib/payments/manual";
+import { UndoApprovalButton } from "@/components/admin/undo-approval-button";
 import { db } from "@/lib/db";
 import { formatMonthYear, formatMonthsCovered, parseMonthsCovered, type MonthYear } from "@/lib/attendance/manage";
 import { AdminPageIcon } from "@/components/admin/page-icon";
@@ -224,7 +225,7 @@ export default async function PaymentMembersPage({
           <div key={p.id} className="rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-medium text-neutral-900">
-                {p.type === "MEMBERSHIP" ? `Annual membership — ${p.membershipYear}` : "Meeting fee"}
+                {p.type === "MEMBERSHIP" ? `Annual membership — ${p.membershipYear}${p.membershipMonths ? ` (${p.membershipMonths} months)` : ""}` : "Meeting fee"}
                 <span className="font-normal text-neutral-500">{p.meeting ? ` · at check-in: ${p.meeting.title}` : " · from member portal"}</span>
               </p>
               <span className="text-xs font-medium text-neutral-500">{p.status.replace(/_/g, " ")}</span>
@@ -242,9 +243,10 @@ export default async function PaymentMembersPage({
             ) : (
               <p className="mt-1 text-xs text-neutral-500">{PAYMENT_METHOD_LABELS[p.method]}</p>
             )}
-            {canDelete && isManualMethod(p.method) ? (
-              <div className="mt-2">
-                <DeletePaymentButton kind="member" id={p.id} invoice={p.invoice} />
+            {canDelete && (canUndoApproval(p.method, p.status) || canDeletePayment(p.method, p.status)) ? (
+              <div className="mt-2 flex flex-wrap items-start gap-x-5 gap-y-2">
+                {canUndoApproval(p.method, p.status) ? <UndoApprovalButton kind="member" id={p.id} /> : null}
+                {canDeletePayment(p.method, p.status) ? <DeletePaymentButton kind="member" id={p.id} invoice={p.invoice} /> : null}
               </div>
             ) : null}
           </div>

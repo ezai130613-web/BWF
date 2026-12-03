@@ -18,7 +18,14 @@ export async function GET() {
   const guests = await db.chiefGuest.findMany({
     where: { isPublished: true },
     orderBy: [{ visitedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-    select: { id: true, name: true, company: true, designation: true, visitedAt: true },
+    select: {
+      id: true,
+      name: true,
+      company: true,
+      designation: true,
+      visitedAt: true,
+      referredByMember: { select: { name: true, status: true, company: { select: { name: true } } } },
+    },
   });
 
   return NextResponse.json(
@@ -28,6 +35,8 @@ export async function GET() {
         name: g.name,
         company: g.company,
         designation: g.designation,
+        referredBy:
+          g.referredByMember && g.referredByMember.status === "ACTIVE" ? `${g.referredByMember.name}, ${g.referredByMember.company.name}` : null,
         visitedOn: g.visitedAt
           ? g.visitedAt.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
           : null,

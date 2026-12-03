@@ -9,9 +9,15 @@ export default async function ChiefGuestDetailPage({ params }: { params: Promise
   await requirePermission("chief_guests:manage");
   const { id } = await params;
 
-  const [guest, chapters] = await Promise.all([
+  const [guest, chapters, members] = await Promise.all([
     db.chiefGuest.findUnique({ where: { id } }),
     db.chapter.findMany({ orderBy: { name: "asc" } }),
+    db.member.findMany({
+      // Active members, plus the current referrer even if they've since left (so saving doesn't silently drop them).
+      where: { OR: [{ status: "ACTIVE" }, { referredChiefGuests: { some: { id } } }] },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, company: { select: { name: true } } },
+    }),
   ]);
   if (!guest) notFound();
 
@@ -26,7 +32,7 @@ export default async function ChiefGuestDetailPage({ params }: { params: Promise
         <DeleteChiefGuestButton guestId={guest.id} />
       </div>
 
-      <EditChiefGuestForm guest={guest} chapters={chapters} />
+      <EditChiefGuestForm guest={guest} chapters={chapters} members={members.map((m) => ({ id: m.id, label: `${m.name} — ${m.company.name}` }))} />
     </div>
   );
 }

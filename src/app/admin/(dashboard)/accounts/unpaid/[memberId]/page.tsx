@@ -124,7 +124,7 @@ export default async function MemberUnpaidSummaryPage({ params }: { params: Prom
                 {member.payments.map((p) => (
                   <tr key={p.id}>
                     <td className="whitespace-nowrap py-2 pr-4 text-neutral-600">{p.actualPaymentDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
-                    <td className="py-2 pr-4 text-neutral-800">{p.type === "MEMBERSHIP" ? "Annual membership" : "Meeting fee"}</td>
+                    <td className="py-2 pr-4 text-neutral-800">{p.type === "MEMBERSHIP" ? `Annual membership${p.membershipMonths ? ` (${p.membershipMonths} months)` : ""}` : "Meeting fee"}</td>
                     <td className="py-2 pr-4 text-neutral-800">{money.format(Number(p.amountPaidInr))}</td>
                     <td className="py-2 pr-4 text-neutral-600">{PAYMENT_METHOD_LABELS[p.method] ?? p.method}</td>
                     <td className="py-2 pr-4 text-neutral-600">{statusLabel[p.status] ?? p.status}</td>

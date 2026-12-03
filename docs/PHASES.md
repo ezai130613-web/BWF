@@ -5065,3 +5065,31 @@ Client correction: the annual membership year is **not** the calendar year. Join
   Save re-derives eligibility server-side (`getSpecialMemberIds`). PDF unchanged — it prints the saved scores list.
 - Behaviour change: Founders were previously always in the bottom list; now only when ticked. Leadership Team is unchanged.
 - Migration `20261121120000_roster_include_coordinators_founders` — **not applied to the live DB**. Typecheck only; not run in a browser.
+
+### 2026-12-03 — client feedback batch (11 items)
+
+Migration `20261203120000_feedback_batch_dec3` (additive; applies cleanly on an empty DB; **not applied to the live DB**).
+Typecheck + lint clean on changed files; only smoke-tested locally (homepage order, thank-you page, robots/sitemap, login metadata).
+Razorpay flows could not be tested (no keys). Admin/member screens not exercised in a browser.
+
+1. **Calendar**: Event / Meeting selector on `/admin/calendar` (`CalendarEvent.kind`); Meeting gets the meeting colour/label.
+   A calendar "Meeting" is a calendar entry only (no check-in/payments) — real meetings are still created under Meetings.
+2. **Homepage**: calendar section moved to the very end, directly above the footer.
+3. **Member Login on Google**: `robots.ts` was blocking `/member/*` incl. `/member/login`; now `Allow: /member/login$`, added to sitemap,
+   real title/description/indexable, "Member Login" link in header + footer (footer previously pointed at `/member`).
+   Google picks sitelinks itself — request indexing in Search Console after deploy; can take days–weeks.
+4. **Chief guest referrer**: `ChiefGuest.referredByMemberId`; searchable picker in admin create/edit; public carousel pill "Referred by <member> · <company>" (ACTIVE members only).
+5. **Visitor Razorpay** (`/visit` only, not membership application): `VisitorCheckout`, `src/lib/payments/visitor-razorpay.ts`;
+   amount computed server-side from meeting option + GST; webhook, cron and return route handle visitor links.
+   QR/screenshot remains as alternative and as the fallback when Razorpay isn't configured. Paid-online shown on admin Visitors (+ export), not in the Accounts ledger.
+6. **Part-term (6-month) membership link**: Payments → Payment Links → "Special membership fee link"; editable amount (default annual × 6/12 + GST),
+   7-day link, copy/email/WhatsApp, tracking list. `Payment.membershipMonths`; "(6 months)" labels. **Limitation**: the term is marked paid —
+   the system will not show the member as due again after 6 months; Accounts must follow up.
+7. **Thank-you pages**: `/visit/thank-you`, `/apply/thank-you` (noindex); forms redirect there after submit (previously the success block
+   replaced the form while the page stayed scrolled down).
+8/11. **Member dashboard**: 3 rows × 4 tiles (4 records; Conclave/Visitor/Consumer/Chief Guest; 4 views). New `/member/visitors` (`MemberVisitor`);
+   Record Consumer = name, mobile, optional email, site/project (required only in the web form — mobile API shape unchanged).
+   Member-recorded visitors earn **no points** (VISITOR points come from `Visitor.referringMemberId`; open decision). Mobile app dashboard untouched — needs its own build.
+9. **Delete / unmatch payments**: Delete button now also on the Payments queue and Accounts ledger; new "Undo approval" (back to Pending, reason + audit);
+   readable errors; member-submitted payments deletable once REJECTED; Razorpay never. Activity log labels added.
+10. **Name flip**: `scripts/flip-initial-names.ts` (dry-run by default, `--apply` backs up + writes; slugs untouched). **Not run** — 35 members would change; review the list first.
