@@ -8,7 +8,8 @@ export type LeaveFormValues = {
   id: string;
   fromDate: string;
   toDate: string;
-  certificateUrl: string;
+  /** A certificate is on file (opened through a signed link — its address is never exposed here). */
+  hasCertificate: boolean;
   note: string;
   roster: "show" | "hide";
   unpaid: "show" | "hide";
@@ -157,8 +158,21 @@ export function MedicalLeaveForm({
       </label>
       {from && to && to < from ? <p className="text-sm text-red-600 sm:col-span-2">The end date can&rsquo;t be before the start date.</p> : null}
 
-      <div className="sm:col-span-2">
-        <MediaUploadField label="Medical certificate (optional)" name="certificateUrl" kind="medicalCertificate" defaultValue={leave?.certificateUrl} key={`cert-${resetKey}`} />
+      <div className="flex flex-col gap-2 sm:col-span-2">
+        {leave?.hasCertificate ? (
+          <p className="text-sm text-neutral-700">
+            A certificate is on file —{" "}
+            <a href={`/api/admin/medical-leave/${leave.id}/certificate`} target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-800">
+              view
+            </a>
+            . Upload a file below to replace it, or{" "}
+            <label className="inline-flex items-center gap-1.5">
+              <input type="checkbox" name="removeCertificate" className="h-4 w-4 accent-emerald-800" /> remove it
+            </label>
+            .
+          </p>
+        ) : null}
+        <MediaUploadField label={leave?.hasCertificate ? "Replace medical certificate (optional)" : "Medical certificate (optional)"} name="certificateUrl" kind="medicalCertificate" key={`cert-${resetKey}`} />
       </div>
       <label className={`${label} sm:col-span-2`}>
         Note (optional)

@@ -50,6 +50,25 @@ export async function ChiefGuestsSection({
 
   if (guests.length === 0 && hideWhenEmpty) return null;
 
+  // next.config.ts only lets the image optimizer fetch from the storage host (STORAGE_PUBLIC_URL); a photo
+  // pasted from any other host must be loaded directly or it would 400 and silently drop to a plain card.
+  const storageHost = (() => {
+    try {
+      return process.env.STORAGE_PUBLIC_URL ? new URL(process.env.STORAGE_PUBLIC_URL).hostname : null;
+    } catch {
+      return null;
+    }
+  })();
+  const isStoragePhoto = (url: string | null) => {
+    if (!url || !storageHost) return false;
+    try {
+      const u = new URL(url);
+      return u.protocol === "https:" && u.hostname === storageHost;
+    } catch {
+      return false;
+    }
+  };
+
   return (
     <section className="bg-emerald-800 py-28">
       <Container>
@@ -67,6 +86,7 @@ export async function ChiefGuestsSection({
                 company: g.company ?? "",
                 designation: g.designation,
                 photoUrl: g.photoUrl,
+                optimizePhoto: isStoragePhoto(g.photoUrl),
                 referrer: toReferrer(g.referredByMember),
               }))}
             />

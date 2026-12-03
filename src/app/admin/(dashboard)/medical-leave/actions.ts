@@ -5,8 +5,9 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getChapterScope, requireAdminSession } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
-import { dbDateKey, isDateKey, keyToDbDate } from "@/lib/payments/dates";
-import { isOwnStorageUrl } from "@/lib/storage";
+import { dbDateKey, formatDateKey, isDateKey, keyToDbDate } from "@/lib/payments/dates";
+import { deleteStoredObject, isOwnStorageKey, storageKeyFromUrl } from "@/lib/storage";
+import { findOverlappingLeave, storedCertificateKey } from "@/lib/medical-leave";
 
 /**
  * Medical leave (2026-12-04). Gated by roster:manage — Super/Central Admin for
@@ -29,6 +30,11 @@ const leaveSchema = z.object({
   unpaid: choice,
 });
 
+/**
+ * `certificate`: undefined = leave the stored certificate alone, null = remove it, string = a NEW certificate's
+ * storage key (the upload widget hands back a public URL; only the key is stored — the file is opened later via a
+ * signed link, never a public URL).
+ */
 function parseLeave(formData: FormData) {
   const parsed = leaveSchema.safeParse({
     fromDate: formData.get("fromDate"),
@@ -41,19 +47,33 @@ function parseLeave(formData: FormData) {
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the form." } as const;
   const d = parsed.data;
   if (d.toDate < d.fromDate) return { error: "The end date can't be before the start date." } as const;
-  if (d.certificateUrl && !isOwnStorageUrl(d.certificateUrl, "medicalCertificate")) {
-    return { error: "Please upload the medical certificate again." } as const;
+
+  let certificate: string | null | undefined;
+  if (d.certificateUrl) {
+    const key = storageKeyFromUrl(d.certificateUrl, "medicalCertificate");
+    if (!key || !isOwnStorageKey(key, "medicalCertificate")) return { error: "Please upload the medical certificate again." } as const;
+    certificate = key;
+  } else if (formData.get("removeCertificate") === "on") {
+    certificate = null;
   }
   return {
+    fromKey: d.fromDate,
+    toKey: d.toDate,
+    certificate,
     data: {
       fromDate: keyToDbDate(d.fromDate),
       toDate: keyToDbDate(d.toDate),
-      certificateUrl: d.certificateUrl || null,
       note: d.note || null,
       showInRoster: d.roster === "show",
       showInUnpaid: d.unpaid === "show",
     },
   } as const;
+}
+
+async function overlapError(memberId: string, fromKey: string, toKey: string, ignoreLeaveId?: string) {
+  const clash = await findOverlappingLeave(memberId, fromKey, toKey, ignoreLeaveId);
+  if (!clash) return null;
+  return `This member already has medical leave from ${formatDateKey(dbDateKey(clash.fromDate))} to ${formatDateKey(dbDateKey(clash.toDate))} that overlaps these dates — edit that one instead.`;
 }
 
 function refresh() {
@@ -77,7 +97,12 @@ export async function createMedicalLeave(_prev: MedicalLeaveState, formData: For
   const result = parseLeave(formData);
   if ("error" in result) return { error: result.error };
 
-  const leave = await db.medicalLeave.create({ data: { ...result.data, memberId, createdByUserId: session.user.id } });
+  const clash = await overlapError(memberId, result.fromKey, result.toKey);
+  if (clash) return { error: clash };
+
+  const leave = await db.medicalLeave.create({
+    data: { ...result.data, certificateUrl: result.certificate ?? null, memberId, createdByUserId: session.user.id },
+  });
   await logActivity({
     userId: session.user.id,
     action: "medical_leave.created",
@@ -108,7 +133,13 @@ export async function updateMedicalLeave(leaveId: string, _prev: MedicalLeaveSta
   const result = parseLeave(formData);
   if ("error" in result) return { error: result.error };
 
-  await db.medicalLeave.update({ where: { id: leaveId }, data: result.data });
+  const clash = await overlapError(existing.memberId, result.fromKey, result.toKey, leaveId);
+  if (clash) return { error: clash };
+
+  await db.medicalLeave.update({ where: { id: leaveId }, data: { ...result.data, ...(result.certificate !== undefined ? { certificateUrl: result.certificate } : {}) } });
+  // The replaced / removed certificate file is no longer referenced anywhere — delete it from storage.
+  const oldKey = storedCertificateKey(existing.certificateUrl);
+  if (result.certificate !== undefined && oldKey && oldKey !== result.certificate) await deleteStoredObject(oldKey);
   await logActivity({
     userId: session.user.id,
     action: "medical_leave.updated",
@@ -134,6 +165,8 @@ export async function deleteMedicalLeave(leaveId: string): Promise<{ error?: str
   if (scope !== "ALL" && existing.member.chapterId !== scope) return { error: "You can only remove leave for members of your own chapter." };
 
   await db.medicalLeave.delete({ where: { id: leaveId } });
+  const oldKey = storedCertificateKey(existing.certificateUrl);
+  if (oldKey) await deleteStoredObject(oldKey);
   await logActivity({
     userId: session.user.id,
     action: "medical_leave.deleted",

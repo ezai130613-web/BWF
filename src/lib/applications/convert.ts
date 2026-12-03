@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import { computeActiveSlotKey, SLOT_TAKEN_ERROR } from "@/lib/members/slot";
@@ -82,7 +83,13 @@ export async function convertApplication(opts: {
     description: application.companyInfo,
   };
   const gstOwner = application.gstNumber ? await db.company.findUnique({ where: { gstNumber: application.gstNumber } }) : null;
-  const matched = gstOwner ?? (await findMatchingCompany(application.companyName));
+  let matched = gstOwner ?? (await findMatchingCompany(application.companyName));
+  // Same-looking name but a DIFFERENT GST registration = a different legal entity: don't merge the member into it.
+  // (A company's name isn't unique, so a separate company row with the application's own GSTIN is fine.)
+  if (!gstOwner && matched && application.gstNumber) {
+    const existingGst = (await db.company.findUnique({ where: { id: matched.id }, select: { gstNumber: true } }))?.gstNumber;
+    if (existingGst && existingGst !== application.gstNumber) matched = null;
+  }
 
   const baseSlug = slugify(application.name) || "member";
 
@@ -163,8 +170,12 @@ export async function convertApplication(opts: {
 
     return { ok: true, memberId: created.member.id, memberName: created.member.name, companyName: created.companyName, alreadyConverted: false };
   } catch (error) {
-    if (error instanceof Error && error.message === "already-converted") {
-      // Someone else converted it a moment ago — report their result instead of an error.
+    const code = typeof error === "object" && error !== null && "code" in error ? (error as { code?: unknown }).code : undefined;
+    const alreadyConvertedByOther = error instanceof Error && error.message === "already-converted";
+
+    // Someone else converted this application a moment ago (two admins marking PAID at once, or a double click): the loser's
+    // transaction fails on the claim, or on the category slot the winner just took. Report the winner's result as success.
+    if (alreadyConvertedByOther || code === "P2002") {
       const now = await db.membershipApplication.findUnique({
         where: { id: applicationId },
         include: { convertedMember: { select: { id: true, name: true, company: { select: { name: true } } } } },
@@ -173,18 +184,27 @@ export async function convertApplication(opts: {
         return { ok: true, memberId: now.convertedMember.id, memberName: now.convertedMember.name, companyName: now.convertedMember.company.name, alreadyConverted: true };
       }
     }
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "P2002" &&
-      JSON.stringify((error as { meta?: unknown }).meta).includes("activeSlotKey")
-    ) {
-      return { ok: false, error: SLOT_TAKEN_ERROR };
+    if (code === "P2002") {
+      const target = JSON.stringify((error as { meta?: unknown }).meta ?? "");
+      if (target.includes("activeSlotKey")) return { ok: false, error: SLOT_TAKEN_ERROR };
+      if (target.includes("gstNumber")) {
+        return { ok: false, error: "Another company already uses this GST number. Open Companies, fix the duplicate, then try again. Status not changed." };
+      }
+      if (target.includes("slug")) return { ok: false, error: "That member's web address was taken at the same moment — please try again. Status not changed." };
+      console.error("convertApplication: unexpected unique violation", error);
+      return { ok: false, error: "Couldn't create the member because a record with the same details already exists. Status not changed." };
     }
     throw error;
   }
 }
 
 /** Paths whose content changes when a member/company appears. */
-export const CONVERSION_REVALIDATE_PATHS = ["/admin/members", "/admin/companies", "/members", "/"] as const;
+export const CONVERSION_REVALIDATE_PATHS = ["/admin/members", "/admin/companies", "/members", "/", "/chapters", "/apply"] as const;
+
+/** Refreshes every cached page a new member/company changes (member lists, chapter pages, category landing pages, the apply form's open slots). */
+export function revalidateAfterConversion() {
+  for (const path of CONVERSION_REVALIDATE_PATHS) revalidatePath(path);
+  revalidatePath("/chapters/[slug]", "page");
+  revalidatePath("/members/[slug]", "page");
+  revalidatePath("/[slug]", "page");
+}

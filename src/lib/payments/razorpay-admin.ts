@@ -105,6 +105,23 @@ export async function createPartTermLink(input: {
     return { error: "This member already has an approved membership payment for that term." };
   }
 
+  // An unpaid link for this member + term is still open → don't make a second one (both could be paid). Admin links stay open
+  // LINK_LIFETIME_DAYS; a member's own 12-month link only 24h.
+  const openFor = await db.razorpayCheckout.findMany({
+    where: {
+      memberId: input.memberId,
+      type: "MEMBERSHIP",
+      membershipYear: input.membershipYear,
+      status: "CREATED",
+      createdAt: { gte: new Date(Date.now() - LINK_LIFETIME_DAYS * 24 * 60 * 60 * 1000) },
+    },
+    select: { createdAt: true, membershipMonths: true },
+  });
+  const stillOpen = openFor.some((c) => Date.now() - c.createdAt.getTime() < (c.membershipMonths ? LINK_LIFETIME_DAYS * 24 : 24) * 60 * 60 * 1000);
+  if (stillOpen) {
+    return { error: "There is already an open payment link for this member and term. Re-send that one from “Special links” below — or wait until it expires — so they can't end up paying twice." };
+  }
+
   const term = formatTerm(termFor(joinedKey, input.membershipYear));
   const id = randomUUID().replace(/-/g, "");
   const contact = profile.phone?.replace(/[^\d+]/g, "") ?? "";

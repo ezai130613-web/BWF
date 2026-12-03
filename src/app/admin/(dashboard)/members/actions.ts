@@ -17,7 +17,8 @@ import { notifyProfileRevisionReviewed } from "@/lib/notifications";
 import { addAdminRemark } from "@/lib/remarks";
 import { birthdayFields, birthdayInputSchema, submittedBirthday, type SubmittedBirthday } from "@/lib/members/birthdays";
 import { istToUtc } from "@/lib/ist";
-import { termYearAt } from "@/lib/payments/membership-term";
+import { addDaysKey, termYearAt } from "@/lib/payments/membership-term";
+import { getNumberSetting } from "@/lib/settings";
 import { istDateKey } from "@/lib/payments/dates";
 import type { $Enums } from "@/generated/prisma/client";
 
@@ -232,6 +233,8 @@ export async function updateMemberStatus(memberId: string, status: $Enums.Member
   revalidatePath("/members");
   revalidatePath("/members/[slug]", "page");
   revalidatePath("/apply");
+  // A deactivated/reactivated member may be a chief guest's "Referred by" — that tag is only shown for ACTIVE members.
+  revalidatePath("/chief-guest");
   return {};
 }
 
@@ -339,7 +342,10 @@ export async function updateMemberMembership(_prevState: { error?: string; saved
   const todayKey = istDateKey(new Date());
   if (joinedKey > todayKey) return { error: "The joining date can't be in the future." };
 
-  const lastTerm = termYearAt(joinedKey, todayKey);
+  // Same window as the bulk "Joining Dates & Paid Years" table: the upcoming year can be ticked once its fee falls due
+  // (membership.dueDaysBefore days before it starts) — otherwise saving here would silently drop a year ticked there.
+  const dueDays = await getNumberSetting("membership.dueDaysBefore");
+  const lastTerm = termYearAt(joinedKey, addDaysKey(todayKey, dueDays));
   const paidTerms = [...new Set(formData.getAll("paidTerm").map(Number))]
     .filter((t) => Number.isInteger(t) && t >= y && t <= lastTerm)
     .sort((a, b) => a - b);
@@ -435,6 +441,12 @@ export async function setMemberManualPassword(memberId: string, password: string
   });
   if (!member) return { error: "Member not found." };
   const session = await requireChapterAccess(member.chapterId, "members:manage").then(() => requireAdminSession());
+  // Setting someone's password is an account-takeover primitive, so it needs a recent sign-in (same 15-minute rule as the
+  // Users / Roles screens; the page asks for the password again via <ReauthGuard>). Returned as a message, not forbidden(),
+  // so the dialog stays open.
+  if (Date.now() - (session.user?.authTime ?? 0) > 15 * 60 * 1000) {
+    return { error: "For your security, confirm your password again: reload this page, enter your password when asked, then retry." };
+  }
 
   const parsed = newPasswordSchema.max(MANUAL_PASSWORD_MAX, `Keep the password under ${MANUAL_PASSWORD_MAX} characters.`).safeParse(password);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a password of at least 4 characters." };

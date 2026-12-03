@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
-import { convertApplication, CONVERSION_REVALIDATE_PATHS } from "@/lib/applications/convert";
+import { convertApplication, revalidateAfterConversion } from "@/lib/applications/convert";
 import { notifyApplicationStatusChanged } from "@/lib/notifications";
 import { addAdminRemark } from "@/lib/remarks";
 import type { $Enums } from "@/generated/prisma/client";
@@ -66,10 +66,7 @@ export async function updateApplicationStatus(applicationId: string, status: $En
   }
 
   revalidateApplicationPaths(applicationId);
-  if (converted?.created) {
-    for (const path of CONVERSION_REVALIDATE_PATHS) revalidatePath(path);
-    revalidatePath("/chapters/[slug]", "page");
-  }
+  if (converted?.created) revalidateAfterConversion();
   return { converted };
 }
 
@@ -188,7 +185,6 @@ export async function convertApplicationToMember(_prevState: { error?: string } 
   if (!result.ok) return { error: result.error };
 
   revalidateApplicationPaths(applicationId);
-  for (const path of CONVERSION_REVALIDATE_PATHS) revalidatePath(path);
-  revalidatePath("/chapters/[slug]", "page");
+  revalidateAfterConversion();
   return { error: undefined };
 }

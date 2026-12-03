@@ -17,7 +17,7 @@ const NOTICES: Record<string, { text: string; tone: "ok" | "warn" }> = {
 
 export default async function VisitThankYouPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
   const { payment } = await searchParams;
-  const notice = payment ? NOTICES[payment] : undefined;
+  const notice = payment && Object.hasOwn(NOTICES, payment) ? NOTICES[payment] : undefined;
   const showQr = payment === "failed" || payment === "expired";
   const content = showQr ? await getContent(["payment.qrCodeUrl", "payment.upiId", "payment.bankAccountName"]) : null;
 

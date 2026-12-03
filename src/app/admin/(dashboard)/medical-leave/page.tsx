@@ -62,7 +62,7 @@ export default async function MedicalLeavePage() {
                       {l.certificateUrl ? (
                         <>
                           {" · "}
-                          <a href={l.certificateUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-800" onClick={(e) => e.stopPropagation()}>
+                          <a href={`/api/admin/medical-leave/${l.id}/certificate`} target="_blank" rel="noopener noreferrer" className="underline hover:text-emerald-800" onClick={(e) => e.stopPropagation()}>
                             Medical certificate
                           </a>
                         </>
@@ -83,7 +83,7 @@ export default async function MedicalLeavePage() {
                       id: l.id,
                       fromDate: from,
                       toDate: to,
-                      certificateUrl: l.certificateUrl ?? "",
+                      hasCertificate: Boolean(l.certificateUrl),
                       note: l.note ?? "",
                       roster: l.showInRoster ? "show" : "hide",
                       unpaid: l.showInUnpaid ? "show" : "hide",

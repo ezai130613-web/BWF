@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 /**
@@ -132,11 +132,40 @@ export async function createPresignedUpload(input: { kind: MediaKind; filename: 
   };
 }
 
-/** True when `url` points at an object in our own bucket — used to refuse arbitrary URLs submitted through public forms. */
-export function isOwnStorageUrl(url: string, kind: MediaKind): boolean {
+/**
+ * The object key of `url` when it points at an object in our own bucket under `kind`'s folder, else null.
+ * Parsed as a URL (same origin as STORAGE_PUBLIC_URL, no credentials/query/hash) and the part after the
+ * folder must be ONE plain file name — so `…/images/../identity-documents/x`, encoded dot-segments,
+ * `…/images/a/b`, backslashes and a look-alike host such as `https://<base>.evil.tld/…` are all refused.
+ */
+export function storageKeyFromUrl(url: string, kind: MediaKind): string | null {
   const base = process.env.STORAGE_PUBLIC_URL;
-  if (!base) return false;
-  return url.startsWith(`${base}/${MEDIA_KINDS[kind].folder}/`);
+  if (!base || typeof url !== "string") return null;
+  let u: URL;
+  let b: URL;
+  try {
+    u = new URL(url);
+    b = new URL(base);
+  } catch {
+    return null;
+  }
+  if (u.origin !== b.origin || u.username || u.password || u.search || u.hash) return null;
+  const basePath = b.pathname.replace(/\/+$/, "");
+  const prefix = `${basePath}/${MEDIA_KINDS[kind].folder}/`;
+  if (!u.pathname.startsWith(prefix)) return null;
+  let name: string;
+  try {
+    name = decodeURIComponent(u.pathname.slice(prefix.length));
+  } catch {
+    return null;
+  }
+  if (!name || name === "." || name === ".." || /[\\/\u0000-\u001f]/.test(name)) return null;
+  return `${MEDIA_KINDS[kind].folder}/${name}`;
+}
+
+/** True when `url` points at an object in our own bucket — used to refuse arbitrary URLs submitted through forms. */
+export function isOwnStorageUrl(url: string, kind: MediaKind): boolean {
+  return storageKeyFromUrl(url, kind) !== null;
 }
 
 /** True when `key` has the exact shape createPresignedUpload() issues for `kind`. */
@@ -153,4 +182,14 @@ export async function createSignedDownloadUrl(key: string, expiresInSeconds = 5 
   return getSignedUrl(getClient(), new GetObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: key }), {
     expiresIn: expiresInSeconds,
   });
+}
+
+/** Best-effort removal of an uploaded object (e.g. a replaced or deleted medical certificate). Never throws. */
+export async function deleteStoredObject(key: string): Promise<void> {
+  if (!isStorageConfigured()) return;
+  try {
+    await getClient().send(new DeleteObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: key }));
+  } catch (err) {
+    console.error("deleteStoredObject failed", key, err);
+  }
 }

@@ -25,8 +25,11 @@ export function keyToDbDate(key: string): Date {
   return new Date(`${key}T00:00:00.000Z`);
 }
 
+/** A real calendar day as "YYYY-MM-DD" — rejects impossible dates such as 2026-02-31 (which Date would roll into March). */
 export function isDateKey(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(keyToDbDate(value).getTime());
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = keyToDbDate(value);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
 /** "YYYY-MM-DD" one day earlier — the "pay by" date for a meeting on that day. */

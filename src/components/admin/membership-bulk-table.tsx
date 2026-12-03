@@ -21,6 +21,8 @@ function parseDate(raw: string): string | null {
   return check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d ? iso : null;
 }
 
+const sameYears = (a: number[] = [], b: number[] = []) => a.length === b.length && [...a].sort().every((y, i) => y === [...b].sort()[i]);
+
 export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; todayKey: string; dueDays: number }) {
   const [state, setState] = useState<BulkMembershipState>({});
   const [pending, startTransition] = useTransition();
@@ -39,6 +41,8 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
   };
   const maxYears = Math.max(1, ...rows.map((r) => years(r).length));
   const isPaid = (r: Row, y: number) => r.onSite.includes(y) || (paid[r.id] ?? []).includes(y);
+  // A cleared date shows no tick boxes; saving that row would lose the member's saved years, so block Save until it's filled in.
+  const missingDate = new Set(rows.filter((r) => !/^\d{4}-\d{2}-\d{2}$/.test(joined[r.id] ?? "")).map((r) => r.id));
 
   /**
    * Submit by hand instead of `<form action={fn}>`: React 19 resets the form's
@@ -49,7 +53,11 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
    */
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (missingDate.size > 0) return;
     const formData = new FormData(e.currentTarget);
+    // What the screen showed when Save was pressed — used below so ticks made while the save is running aren't overwritten.
+    const sentPaid = paid;
+    const sentJoined = joined;
     startTransition(async () => {
       let result: BulkMembershipState;
       try {
@@ -61,8 +69,17 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
       setState(result);
       if (result.applied) {
         const applied = result.applied;
-        setPaid((p) => ({ ...p, ...Object.fromEntries(Object.entries(applied).map(([id, a]) => [id, a.paid])) }));
-        setJoined((j) => ({ ...j, ...Object.fromEntries(Object.entries(applied).map(([id, a]) => [id, a.joined])) }));
+        // Only overwrite a row if the admin hasn't touched it since pressing Save.
+        setPaid((p) => {
+          const next = { ...p };
+          for (const [id, a] of Object.entries(applied)) if (sameYears(p[id], sentPaid[id])) next[id] = a.paid;
+          return next;
+        });
+        setJoined((j) => {
+          const next = { ...j };
+          for (const [id, a] of Object.entries(applied)) if (j[id] === sentJoined[id]) next[id] = a.joined;
+          return next;
+        });
       }
     });
   }
@@ -155,7 +172,16 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
                     <p className="text-xs text-neutral-500">{r.chapter}</p>
                   </td>
                   <td className="px-4 py-2">
-                    <input type="date" name={`joined_${r.id}`} value={joined[r.id]} max={todayKey} onChange={(e) => setJoined((j) => ({ ...j, [r.id]: e.target.value }))} className={dateInput} />
+                    <input
+                      type="date"
+                      name={`joined_${r.id}`}
+                      value={joined[r.id]}
+                      max={todayKey}
+                      onChange={(e) => setJoined((j) => ({ ...j, [r.id]: e.target.value }))}
+                      aria-invalid={missingDate.has(r.id) || undefined}
+                      className={`${dateInput} ${missingDate.has(r.id) ? "border-red-400 bg-red-50" : ""}`}
+                    />
+                    {missingDate.has(r.id) ? <p className="mt-1 text-xs text-red-600">Enter the joining date</p> : null}
                   </td>
                   {Array.from({ length: maxYears }, (_, n) => {
                     const y = ys[n];
@@ -165,6 +191,8 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
                           <span className="text-neutral-300">—</span>
                         ) : (
                           <label className="inline-flex flex-col items-center gap-0.5" title={r.onSite.includes(y) ? "Paid on the website" : undefined}>
+                            {/* A disabled box isn't submitted — keep a manual tick for a year that is ALSO paid on the website. */}
+                            {r.onSite.includes(y) && (paid[r.id] ?? []).includes(y) ? <input type="hidden" name={`paid_${r.id}`} value={y} /> : null}
                             <input
                               type="checkbox"
                               name={`paid_${r.id}`}
@@ -195,10 +223,11 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
       </div>
 
       <div className="sticky bottom-3 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white/95 p-3 shadow-md backdrop-blur">
-        <button type="submit" disabled={pending || rows.length === 0} className="rounded-lg bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50">
+        <button type="submit" disabled={pending || rows.length === 0 || missingDate.size > 0} className="rounded-lg bg-emerald-800 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50">
           {pending ? "Saving…" : "Save all changes"}
         </button>
         <p className="text-xs text-neutral-500">Year 1 = the first 12 months from the joining date, Year 2 the next, and so on.</p>
+        {missingDate.size > 0 ? <p className="text-sm text-red-600">Fill in the joining date for the highlighted row(s) before saving.</p> : null}
         {state?.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
         {state?.saved !== undefined && !pending && !state.error ? (
           <p className="text-sm text-emerald-700">{state.saved === 0 ? "Saved — nothing had changed." : `Saved — ${state.saved} member(s) updated.`}</p>

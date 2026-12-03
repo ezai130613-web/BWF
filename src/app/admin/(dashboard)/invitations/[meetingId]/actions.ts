@@ -10,12 +10,6 @@ import { isOwnStorageUrl } from "@/lib/storage";
 import { encodeQrTarget } from "./qr-target";
 import type { InvitationFormValues } from "./types";
 
-async function getMeetingOrThrow(meetingId: string) {
-  const meeting = await db.meeting.findUnique({ where: { id: meetingId } });
-  if (!meeting) throw new Error("Meeting not found.");
-  return meeting;
-}
-
 const text = (max: number) => z.string().max(max).transform((v) => v.trim());
 
 const valuesSchema = z.object({
@@ -50,16 +44,27 @@ const valuesSchema = z.object({
   backgroundPhotoUrl: text(1000),
 });
 
-/** Upserts the invitation's own editable copy — never touches Meeting/ChiefGuest. */
-export async function saveInvitation(meetingId: string, input: InvitationFormValues) {
-  const meeting = await getMeetingOrThrow(meetingId);
+export type SaveInvitationResult = { error?: string };
+
+/**
+ * Upserts the invitation's own editable copy — never touches Meeting/ChiefGuest.
+ * Expected problems are RETURNED as `{ error }` (a thrown message is replaced by a generic one in production).
+ */
+export async function saveInvitation(meetingId: string, input: InvitationFormValues): Promise<SaveInvitationResult> {
+  const meeting = await db.meeting.findUnique({ where: { id: meetingId } });
+  if (!meeting) return { error: "This meeting no longer exists." };
   const session = await requireAdminSession();
   await requireChapterAccess(meeting.chapterId, "invitations:manage");
 
-  const v = valuesSchema.parse(input);
-  if (v.qrTarget === "CUSTOM" && v.includeQr) {
-    if (!v.customQrUrl) throw new Error("Upload your QR image, or choose another QR option.");
-    if (!isOwnStorageUrl(v.customQrUrl, "image")) throw new Error("The QR image must be uploaded with the Upload button (not a pasted link).");
+  const parsed = valuesSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Some invitation fields are invalid — check them and try again." };
+  const v = parsed.data;
+  if (v.qrTarget === "CUSTOM") {
+    // Whatever is stored must be an upload to our own bucket, whether or not the QR is switched on right now.
+    if (v.customQrUrl && !isOwnStorageUrl(v.customQrUrl, "image")) {
+      return { error: "The QR image must be uploaded with the Upload button (not a pasted link)." };
+    }
+    if (v.includeQr && !v.customQrUrl) return { error: "Upload your QR image, or choose another QR option." };
   }
   const data = {
     headingLine1: v.eyebrow,
@@ -94,6 +99,7 @@ export async function saveInvitation(meetingId: string, input: InvitationFormVal
 
   revalidatePath(`/admin/invitations/${meetingId}`);
   revalidatePath("/admin/invitations");
+  return {};
 }
 
 /**
@@ -107,12 +113,13 @@ export async function saveInvitation(meetingId: string, input: InvitationFormVal
  */
 export async function imageUrlToDataUrl(url: string): Promise<string> {
   await requireAdminSession();
-  const publicBase = process.env.STORAGE_PUBLIC_URL;
-  if (!publicBase || !url.startsWith(publicBase)) {
+  // Strict ownership check (same origin, `images/<file>` only, no traversal) — a bare startsWith(base) would also
+  // accept look-alike hosts such as https://<base>.attacker.tld/…
+  if (!isOwnStorageUrl(url, "image")) {
     throw new Error("Only images uploaded to this project's own storage can be used on the invitation.");
   }
 
-  const res = await fetch(url);
+  const res = await fetch(new URL(url).href);
   if (!res.ok) throw new Error("Could not load that image.");
 
   const contentType = res.headers.get("content-type") ?? "image/jpeg";

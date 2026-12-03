@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
 import { finalizeRazorpayCheckout, isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { finalizeVisitorCheckout, isVisitorLink } from "@/lib/payments/visitor-razorpay";
 import { SITE_URL } from "@/lib/site";
@@ -12,8 +13,21 @@ import { SITE_URL } from "@/lib/site";
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const linkId = url.searchParams.get("razorpay_payment_link_id");
+  let linkId = url.searchParams.get("razorpay_payment_link_id");
   const back = new URL("/member/payments", SITE_URL);
+
+  // Razorpay also sends our own checkout id as razorpay_payment_link_reference_id. If the link id is missing or malformed, use it
+  // to work out whose payment this is — so a visitor is never sent to the member login.
+  const referenceId = url.searchParams.get("razorpay_payment_link_reference_id");
+  if ((!linkId || !/^plink_[A-Za-z0-9]+$/.test(linkId)) && referenceId && /^[A-Za-z0-9]{8,40}$/.test(referenceId)) {
+    const visitorCheckout = await db.visitorCheckout.findUnique({ where: { id: referenceId }, select: { linkId: true } });
+    if (visitorCheckout) {
+      linkId = visitorCheckout.linkId;
+    } else {
+      const memberCheckout = await db.razorpayCheckout.findUnique({ where: { id: referenceId }, select: { linkId: true } });
+      if (memberCheckout) linkId = memberCheckout.linkId;
+    }
+  }
 
   if (!isRazorpayConfigured() || !linkId || !/^plink_[A-Za-z0-9]+$/.test(linkId)) {
     back.searchParams.set("online", "error");

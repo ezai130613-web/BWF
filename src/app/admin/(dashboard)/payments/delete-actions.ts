@@ -148,7 +148,12 @@ export async function undoPaymentApproval(kind: "member" | "visitor", id: string
       if (p.invoice) {
         return { error: `Invoice ${p.invoice.number} was issued for this payment. Delete the payment and void the invoice instead of undoing the approval.` };
       }
-      await db.payment.update({ where: { id }, data: { status: "PENDING_APPROVAL", reviewedAt: null, reviewedByUserId: null, reviewRemarks: null } });
+      // Compare-and-set: only if it is still APPROVED and still has no invoice — a concurrent reject / invoice must not be overwritten.
+      const undone = await db.payment.updateMany({
+        where: { id, status: "APPROVED", invoice: { is: null } },
+        data: { status: "PENDING_APPROVAL", reviewedAt: null, reviewedByUserId: null, reviewRemarks: null },
+      });
+      if (undone.count === 0) return { error: "This payment was just changed by someone else (or an invoice was issued). Refresh the page and check its status." };
       await logActivity({
         userId: session.user.id,
         action: "payment.approval_undone",
@@ -171,7 +176,11 @@ export async function undoPaymentApproval(kind: "member" | "visitor", id: string
       const v = await db.visitorPayment.findUnique({ where: { id }, include: { visitorAttendance: { select: { visitorProfile: { select: { name: true } } } } } });
       if (!v) return { error: "Payment not found (it may have been deleted)." };
       if (v.status !== "APPROVED") return { error: "This payment isn't approved, so there is nothing to undo." };
-      await db.visitorPayment.update({ where: { id }, data: { status: "PENDING_APPROVAL", reviewedAt: null, reviewedByUserId: null, reviewRemarks: null } });
+      const undone = await db.visitorPayment.updateMany({
+        where: { id, status: "APPROVED" },
+        data: { status: "PENDING_APPROVAL", reviewedAt: null, reviewedByUserId: null, reviewRemarks: null },
+      });
+      if (undone.count === 0) return { error: "This payment was just changed by someone else. Refresh the page and check its status." };
       await logActivity({
         userId: session.user.id,
         action: "visitor_payment.approval_undone",

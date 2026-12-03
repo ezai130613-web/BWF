@@ -52,6 +52,12 @@ export type LedgerRow = {
   paymentType: "MEETING" | "MEMBERSHIP" | null;
   /** Member payments with an invoice already made (2026-11-03). */
   invoice: { number: string; sentAt: Date | null; sentTo: string | null; lastSentBy: string | null } | null;
+  /**
+   * True for rows that are NOT a Payment / VisitorPayment record (2026-12-03: visitors who paid online
+   * on /visit — stamped on the Visitor row). They are shown for reconciliation only: no review, undo or
+   * delete actions, and their id is prefixed ("online-…") so it can never be mistaken for a VisitorPayment id.
+   */
+  readOnly?: boolean;
 };
 
 const STATUSES: PaymentApprovalStatus[] = ["PENDING_APPROVAL", "APPROVED", "REJECTED", "CLARIFICATION_REQUESTED"];
@@ -116,9 +122,25 @@ function visitorWhere(filters: LedgerFilters, includeStatus: boolean): Prisma.Vi
   };
 }
 
+/**
+ * Visitors who paid the /visit fee online through Razorpay. Money confirmed by Razorpay is APPROVED by
+ * definition, so these rows only appear when no status filter is set, or the filter is APPROVED.
+ */
+function onlineVisitorWhere(filters: LedgerFilters): Prisma.VisitorWhereInput {
+  const dateRange = paymentDateRange(filters);
+  return {
+    paidOnlineAt: { not: null, ...(dateRange ?? {}) },
+    ...(filters.chapterId ? { chapterId: filters.chapterId } : {}),
+    ...(filters.q ? { OR: [{ name: { contains: filters.q, mode: "insensitive" } }, { phone: { contains: filters.q } }] } : {}),
+  };
+}
+
+const includesOnlineVisitors = (filters: LedgerFilters) =>
+  filters.type !== "MEMBER" && (!filters.status || filters.status === "APPROVED");
+
 /** Newest-submitted first. `limit` caps each source before merging (the page passes one; the export doesn't). */
 export async function getLedgerRows(filters: LedgerFilters, limit?: number): Promise<LedgerRow[]> {
-  const [memberPayments, visitorPayments] = await Promise.all([
+  const [memberPayments, visitorPayments, onlineVisitors] = await Promise.all([
     filters.type === "VISITOR"
       ? []
       : db.payment.findMany({
@@ -139,6 +161,14 @@ export async function getLedgerRows(filters: LedgerFilters, limit?: number): Pro
           orderBy: { createdAt: "desc" },
           take: limit,
         }),
+    includesOnlineVisitors(filters)
+      ? db.visitor.findMany({
+          where: onlineVisitorWhere(filters),
+          include: { chapter: { select: { name: true } }, meeting: { select: { title: true, startsAt: true } } },
+          orderBy: { paidOnlineAt: "desc" },
+          take: limit,
+        })
+      : [],
   ]);
 
   const reviewerIds = [...new Set([...memberPayments, ...visitorPayments].map((p) => p.reviewedByUserId).filter((id): id is string => !!id))];
@@ -202,6 +232,30 @@ export async function getLedgerRows(filters: LedgerFilters, limit?: number): Pro
       paymentType: null,
       invoice: null,
     })),
+    ...onlineVisitors.map((v) => ({
+      id: `online-${v.id}`,
+      type: "VISITOR" as const,
+      payerName: v.name,
+      payerContact: v.phone,
+      chapterName: v.chapter.name,
+      meetingTitle: v.meeting?.title ?? null,
+      meetingDate: v.meeting?.startsAt ?? null,
+      purpose: "Visitor meeting fee (paid online)",
+      amountInr: Number(v.paidOnlineAmountInr ?? 0),
+      paymentDate: v.paidOnlineAt as Date,
+      submittedAt: v.paidOnlineAt as Date,
+      status: "APPROVED" as const,
+      reviewedBy: null,
+      reviewedAt: null,
+      reviewRemarks: "Paid online via Razorpay — confirmed automatically.",
+      proofUrl: null,
+      methodLabel: PAYMENT_METHOD_LABELS.RAZORPAY ?? "Razorpay",
+      method: "RAZORPAY",
+      memberId: null,
+      paymentType: null,
+      invoice: null,
+      readOnly: true,
+    })),
   ];
 
   rows.sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
@@ -212,13 +266,17 @@ export type LedgerSummary = Record<PaymentApprovalStatus, { count: number; amoun
 
 /** Totals per status — honours every filter except status itself, so the cards always show the full picture for the selected chapter/type/dates. */
 export async function getLedgerSummary(filters: LedgerFilters): Promise<LedgerSummary> {
-  const [memberGroups, visitorGroups] = await Promise.all([
+  const [memberGroups, visitorGroups, onlineVisitors] = await Promise.all([
     filters.type === "VISITOR"
       ? []
       : db.payment.groupBy({ by: ["status"], where: memberWhere(filters, false), _sum: { amountPaidInr: true }, _count: true }),
     filters.type === "MEMBER"
       ? []
       : db.visitorPayment.groupBy({ by: ["status"], where: visitorWhere(filters, false), _sum: { amountInr: true }, _count: true }),
+    // The summary ignores the status filter, so online visitors (always APPROVED) count whenever the type allows.
+    filters.type === "MEMBER"
+      ? null
+      : db.visitor.aggregate({ where: onlineVisitorWhere(filters), _sum: { paidOnlineAmountInr: true }, _count: true }),
   ]);
 
   const summary = Object.fromEntries(STATUSES.map((s) => [s, { count: 0, amountInr: 0 }])) as LedgerSummary;
@@ -229,6 +287,10 @@ export async function getLedgerSummary(filters: LedgerFilters): Promise<LedgerSu
   for (const g of visitorGroups) {
     summary[g.status].count += g._count;
     summary[g.status].amountInr += Number(g._sum.amountInr ?? 0);
+  }
+  if (onlineVisitors) {
+    summary.APPROVED.count += onlineVisitors._count;
+    summary.APPROVED.amountInr += Number(onlineVisitors._sum.paidOnlineAmountInr ?? 0);
   }
   return summary;
 }

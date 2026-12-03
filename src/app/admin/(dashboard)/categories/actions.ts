@@ -112,9 +112,11 @@ const updateSchema = z.object({
 
 /**
  * 2026-12-04 — edit a category in place (name, description and the three
- * switches). The slug is deliberately NOT changed when the name changes: the
- * public "<category>-in-<location>" pages and existing links are built from
- * it, so renaming a category must never move or break a public URL.
+ * switches). The category's own `slug` is deliberately NOT changed when the
+ * name changes. The public "<category>-in-<location>" landing pages are built
+ * from the NAME, so a rename does move that page's address — the old address
+ * (built from the unchanged slug) is kept working and redirects permanently to
+ * the new one (see src/lib/seo/programmatic.ts and src/app/(public)/[slug]).
  */
 export async function updateCategory(categoryId: string, _prevState: { error?: string; ok?: boolean } | undefined, formData: FormData) {
   const session = await requirePermission("categories:manage");

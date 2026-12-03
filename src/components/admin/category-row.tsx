@@ -93,7 +93,7 @@ export function CategoryRow({ category }: { category: CategoryRowData }) {
                 </label>
               </div>
               <p className="text-xs text-neutral-500 sm:col-span-2">
-                Renaming doesn&rsquo;t change the category&rsquo;s web address (<span className="font-mono">{category.slug}</span>), so existing links keep working.
+                Renaming also changes this category&rsquo;s public landing-page addresses (e.g. /{"{category}"}-in-chennai). The old addresses keep working and redirect to the new ones.
               </p>
               {state?.error ? <p className="text-sm text-red-600 sm:col-span-2">{state.error}</p> : null}
               {state?.ok ? <p className="text-sm text-emerald-700 sm:col-span-2">Saved.</p> : null}

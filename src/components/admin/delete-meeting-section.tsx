@@ -7,7 +7,18 @@ import type { MeetingDeletionSummary } from "@/app/admin/(dashboard)/meetings/de
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
 /** Danger zone at the bottom of the meeting page: counts of what goes, then a type-DELETE confirmation. */
-export function DeleteMeetingSection({ meetingId, meetingTitle, summary }: { meetingId: string; meetingTitle: string; summary: MeetingDeletionSummary }) {
+export function DeleteMeetingSection({
+  meetingId,
+  meetingTitle,
+  summary,
+  canDeletePayments,
+}: {
+  meetingId: string;
+  meetingTitle: string;
+  summary: MeetingDeletionSummary;
+  /** The signed-in admin holds payments:approve (needed when real payment records are attached). */
+  canDeletePayments: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +36,12 @@ export function DeleteMeetingSection({ meetingId, meetingTitle, summary }: { mee
     summary.absenceWarnings ? `${summary.absenceWarnings} absence warning${summary.absenceWarnings === 1 ? "" : "s"}` : "",
   ].filter(Boolean);
 
+  const [monthYear, monthNo] = summary.monthKey.split("-").map(Number);
+  const monthLabel = new Date(Date.UTC(monthYear, monthNo - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+  const blockedByCoverage = summary.crossCoveringPayments > 0;
+  const blockedByPermission = summary.needsPaymentsPermission && !canDeletePayments;
+  const blocked = blockedByCoverage || blockedByPermission;
+
   function close() {
     setOpen(false);
     setTyped("");
@@ -35,7 +52,7 @@ export function DeleteMeetingSection({ meetingId, meetingTitle, summary }: { mee
     setError(null);
     startTransition(async () => {
       // On success the action redirects to the meetings list; it only returns when something went wrong.
-      const result = await deleteMeeting(meetingId, typed);
+      const result = await deleteMeeting(meetingId, typed, summary.fingerprint);
       if (result?.error) setError(result.error);
     });
   }
@@ -83,7 +100,31 @@ export function DeleteMeetingSection({ meetingId, meetingTitle, summary }: { mee
               ) : null}
             </div>
 
-            {summary.approvedMemberPayments > 0 ? (
+            {blockedByCoverage ? (
+              <p className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+                Can&rsquo;t delete: {summary.crossCoveringPayments} payment{summary.crossCoveringPayments === 1 ? "" : "s"} recorded at this meeting also cover other meeting dates, so
+                deleting it would remove that paid coverage. Review {summary.crossCoveringPayments === 1 ? "it" : "them"} on the Payments pages first, or cancel this meeting instead.
+              </p>
+            ) : null}
+            {blockedByPermission && !blockedByCoverage ? (
+              <p className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+                Can&rsquo;t delete: payment records are attached (approved, invoiced, entered by Accounts, or visitor payments) and deleting them needs the Payments approval permission. Ask
+                Accounts or a Super Admin, or handle those payments on the Payments pages first.
+              </p>
+            ) : null}
+            {summary.datePayments > 0 ? (
+              <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                {summary.datePayments} payment{summary.datePayments === 1 ? "" : "s"} (made from the member portal, by Accounts or via Razorpay) cover this meeting&rsquo;s date but aren&rsquo;t
+                tied to the meeting itself, so {summary.datePayments === 1 ? "it stays" : "they stay"} in Payments and Accounts.
+              </p>
+            ) : null}
+            {summary.onlyMeetingInMonth ? (
+              <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                This is the only meeting listed for {monthLabel}. Without it, that month falls back to the chapter&rsquo;s regular schedule, so the usual meeting dates for {monthLabel} will
+                show as payable again. To just drop this date, <strong>cancel the meeting instead</strong> of deleting it.
+              </p>
+            ) : null}
+            {summary.approvedMemberPayments > 0 && !blocked ? (
               <p className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
                 Warning: {summary.approvedMemberPayments} approved payment{summary.approvedMemberPayments === 1 ? "" : "s"} totalling{" "}
                 {money.format(summary.approvedMemberPaymentsInr)} {summary.approvedMemberPayments === 1 ? "is" : "are"} linked to this meeting and will be deleted. Don&rsquo;t continue if
@@ -110,7 +151,7 @@ export function DeleteMeetingSection({ meetingId, meetingTitle, summary }: { mee
               <button
                 type="button"
                 onClick={confirmDelete}
-                disabled={typed !== "DELETE" || pending}
+                disabled={typed !== "DELETE" || pending || blocked}
                 className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {pending ? "Deleting…" : "Delete meeting"}

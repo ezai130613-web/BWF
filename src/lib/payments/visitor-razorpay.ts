@@ -34,6 +34,14 @@ export async function createVisitorCheckout(visitorId: string, meetingOption: Me
   if (!base) return { error: "The visitor fee hasn't been set yet." };
   const amountInr = Math.round(base * (1 + MEETING_FEE_GST_PERCENT / 100));
 
+  // Same visitor, same amount, link still open (links last 24h) → hand back that link rather than a second one that could also be paid.
+  const open = await db.visitorCheckout.findFirst({
+    where: { visitorId, status: "CREATED", amountInr: new Prisma.Decimal(amountInr), createdAt: { gte: new Date(Date.now() - 23 * 60 * 60 * 1000) } },
+    orderBy: { createdAt: "desc" },
+    select: { linkUrl: true },
+  });
+  if (open) return { url: open.linkUrl };
+
   const visitor = await db.visitor.findUniqueOrThrow({
     where: { id: visitorId },
     select: { name: true, email: true, phone: true, chapter: { select: { name: true } } },

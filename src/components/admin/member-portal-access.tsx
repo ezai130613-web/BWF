@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createMemberLogin, toggleMemberPortalAccess, type MemberLoginResult } from "@/app/admin/(dashboard)/members/actions";
 import { ResetPasswordButton, type PasswordSetInfo } from "@/components/admin/reset-password-dialog";
+import { ReauthGuard } from "@/components/admin/reauth-guard";
 
 /**
  * Member portal login on the member's admin page (2026-10-03): one click
@@ -75,7 +76,7 @@ export function MemberPortalAccess({
             </p>
           </div>
           <div className="flex items-center gap-4">
-            <ResetPasswordButton memberId={memberId} memberName={memberName} hasLogin onDone={setPasswordSet} />
+            <ReauthGuard><ResetPasswordButton memberId={memberId} memberName={memberName} hasLogin onDone={setPasswordSet} /></ReauthGuard>
             <form action={toggleMemberPortalAccess.bind(null, memberId)}>
               <button type="submit" className="text-sm text-neutral-500 hover:text-emerald-800">
                 {linkedUser.status === "ACTIVE" ? "Revoke access" : "Restore access"}
@@ -100,7 +101,7 @@ export function MemberPortalAccess({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ResetPasswordButton memberId={memberId} memberName={memberName} hasLogin={false} onDone={setPasswordSet} />
+          <ReauthGuard><ResetPasswordButton memberId={memberId} memberName={memberName} hasLogin={false} onDone={setPasswordSet} /></ReauthGuard>
           <button
             type="button"
             disabled={pending || memberStatus !== "ACTIVE"}

@@ -189,7 +189,7 @@ const accounts: ExportDataset = {
   key: "accounts",
   title: "All Payments",
   scope: (a) => blanket(a, "accounts:view"),
-  // Every row is already in the member + visitor payment sheets.
+  // Every row is already in the member + visitor payment sheets (online visitor payments appear only here and on the Visitors export).
   skipInAll: true,
   async load(_scope, params) {
     const rows = await getLedgerRows(parseLedgerFilters(Object.fromEntries(params)));
@@ -207,6 +207,7 @@ const accounts: ExportDataset = {
           { header: "Meeting", key: "meeting", width: 26 },
           { header: "Meeting Date", key: "meetingDate", type: "date", width: 14 },
           { header: "Amount (INR)", key: "amount", type: "money", width: 14 },
+          { header: "Method", key: "method", width: 16 },
           ...REVIEW_COLUMNS,
         ],
         rows: rows.map((r) => ({
@@ -220,6 +221,7 @@ const accounts: ExportDataset = {
           meeting: r.meetingTitle ?? "Member portal / app",
           meetingDate: r.meetingDate,
           amount: r.amountInr,
+          method: r.methodLabel ?? "Screenshot upload",
           status: STATUS_LABELS[r.status],
           reviewedBy: r.reviewedBy,
           reviewedAt: r.reviewedAt,

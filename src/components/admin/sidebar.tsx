@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import { ArrowLeftRight, Download, KeyRound, LogOut, Menu, X } from "lucide-react";
+import { ArrowLeftRight, Download, KeyRound, LifeBuoy, LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ADMIN_NAV_GROUPS, CHAPTER_SCOPED_PERMISSIONS, WORKSPACE_LABELS, activeNavHref, type AdminNavItem, type Workspace } from "./nav-config";
 
@@ -96,6 +96,9 @@ function AccountBlock({ userName, isChapterAdmin, workspace, canSwitchWorkspace 
         <a href="/api/admin/exports/all" download className="inline-flex items-center gap-2 text-xs font-medium text-ivory-200/80 hover:text-gold-300">
           <Download className="h-3.5 w-3.5" aria-hidden /> Download all data
         </a>
+        <Link href="/admin/support" className="inline-flex items-center gap-2 text-xs font-medium text-ivory-200/80 hover:text-gold-300">
+          <LifeBuoy className="h-3.5 w-3.5" aria-hidden /> Raise a Query
+        </Link>
         <Link href="/admin/account" className="inline-flex items-center gap-2 text-xs font-medium text-ivory-200/80 hover:text-gold-300">
           <KeyRound className="h-3.5 w-3.5" aria-hidden /> Change password
         </Link>

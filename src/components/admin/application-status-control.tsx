@@ -39,7 +39,15 @@ export function ApplicationStatusControl({
     setValue(next);
     setOutcome(null);
     startTransition(async () => {
-      const result = await updateApplicationStatus(applicationId, next);
+      let result: Awaited<ReturnType<typeof updateApplicationStatus>>;
+      try {
+        result = await updateApplicationStatus(applicationId, next);
+      } catch {
+        // The server action itself failed (not a validation error) — we don't know what was saved, so say so and put the old value back.
+        setValue(previous);
+        setOutcome({ error: "Couldn't change the status. Refresh the page to see its current status, then try again." });
+        return;
+      }
       if (result.error) {
         setValue(previous);
         setOutcome({ error: result.error });

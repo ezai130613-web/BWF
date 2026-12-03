@@ -24,10 +24,27 @@ export function ConfirmDialog({
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Callers pass a fresh `onClose` every render; keep it in a ref so the effect below runs only when `open` changes
+  // (otherwise every keystroke in the parent re-ran it and pulled focus back to the first field).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  // The last element focused OUTSIDE the dialog (the trigger button) — the dialog's own autofocused field is
+  // already focused by the time the open-effect runs, so document.activeElement there is not the trigger.
+  const triggerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    function onFocusIn(e: FocusEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target && !panelRef.current?.contains(target)) triggerRef.current = target;
+    }
+    document.addEventListener("focusin", onFocusIn);
+    return () => document.removeEventListener("focusin", onFocusIn);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const trigger = triggerRef.current;
     const panel = panelRef.current;
     // If nothing inside took focus (no autoFocus field), focus the first control.
     if (panel && !panel.contains(document.activeElement)) panel.querySelector<HTMLElement>(FOCUSABLE)?.focus();
@@ -35,7 +52,7 @@ export function ConfirmDialog({
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab" || !panel) return;
@@ -54,9 +71,9 @@ export function ConfirmDialog({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      previouslyFocused?.focus?.();
+      trigger?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open || typeof document === "undefined") return null;
 

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
@@ -44,6 +44,8 @@ export default async function ProgrammaticLandingPage({ params }: { params: Prom
   const { slug } = await params;
   const page = await resolveProgrammaticLandingPage(slug);
   if (!page) notFound();
+  // An old link from before the category was renamed — send it (and Google) to the current address.
+  if (page.slug !== slug) permanentRedirect(`/${page.slug}`);
 
   const members = await db.member.findMany({
     where: {

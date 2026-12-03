@@ -99,7 +99,9 @@ export async function updateCompany(companyId: string, _prevState: { error?: str
 
   const target = normalizeCompanyName(parsed.data.name);
   const others = await db.company.findMany({ where: { id: { not: companyId } }, select: { name: true, gstNumber: true } });
-  const duplicate = others.find((c) => normalizeCompanyName(c.name) === target);
+  // Only when the name actually changed — otherwise two pre-existing near-duplicates could never be edited (even just to fix a website).
+  const nameChanged = normalizeCompanyName(current.name) !== target;
+  const duplicate = nameChanged ? others.find((c) => normalizeCompanyName(c.name) === target) : undefined;
   if (duplicate) return { error: `“${duplicate.name}” already exists.` };
   const gstOwner = gstNumber ? others.find((c) => c.gstNumber === gstNumber) : undefined;
   if (gstOwner) return { error: `GST number ${gstNumber} is already registered to “${gstOwner.name}”.` };

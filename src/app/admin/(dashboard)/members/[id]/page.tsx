@@ -9,6 +9,8 @@ import { MemberTestimonials } from "@/components/admin/member-testimonials";
 import { MemberInductionForm } from "@/components/admin/member-induction-form";
 import { MemberMembershipForm } from "@/components/admin/member-membership-form";
 import { istDateKey } from "@/lib/payments/dates";
+import { addDaysKey } from "@/lib/payments/membership-term";
+import { getNumberSetting } from "@/lib/settings";
 import { MemberBirthdayForm } from "@/components/admin/member-birthday-form";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { AdminRemarksList } from "@/components/admin/admin-remarks";
@@ -135,6 +137,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
         memberId={member.id}
         joinedKey={istDateKey(member.joinedAt)}
         todayKey={istDateKey(new Date())}
+        windowEndKey={addDaysKey(istDateKey(new Date()), await getNumberSetting("membership.dueDaysBefore"))}
         paidTerms={member.membershipPaidTerms}
         inSystem={termStanding}
       />

@@ -66,10 +66,30 @@ export async function registerVisitor(
     confirmation = { title: meeting.title, startsAt: meeting.startsAt, venue: meeting.venue };
   }
 
-  // An online payer has no screenshot to upload.
-  const visitor = await db.visitor.create({ data: { ...rest, paymentScreenshotUrl: payOnline ? undefined : rest.paymentScreenshotUrl, meetingId } });
+  // Pressing Back from Razorpay (or "register again" after an expired link) re-submits this form. For the online path, reuse the
+  // visitor registered in the last 24h with the same email + chapter + meeting that hasn't paid yet — only a fresh checkout is
+  // made — instead of piling up duplicate Visitor rows (and duplicate confirmation emails).
+  const email = rest.email.trim();
+  const recent = payOnline
+    ? await db.visitor.findFirst({
+        where: {
+          email: { equals: email, mode: "insensitive" },
+          chapterId: rest.chapterId,
+          meetingId: meetingId ?? null,
+          paidOnlineAt: null,
+          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      })
+    : null;
 
-  if (confirmation) {
+  // An online payer has no screenshot to upload.
+  const visitor = recent
+    ? await db.visitor.update({ where: { id: recent.id }, data: { ...rest, email, meetingId: meetingId ?? null, paymentScreenshotUrl: null } })
+    : await db.visitor.create({ data: { ...rest, paymentScreenshotUrl: payOnline ? undefined : rest.paymentScreenshotUrl, meetingId } });
+
+  if (confirmation && !recent) {
     // Backlog #35 — the Visitor row above is already committed; a failed
     // confirmation email (bad address, provider outage) must not turn a
     // successful registration into a 500 for the visitor.

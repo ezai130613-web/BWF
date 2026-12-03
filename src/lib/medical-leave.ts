@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { dbDateKey, istDateKey, keyToDbDate } from "@/lib/payments/dates";
+import { isOwnStorageKey, storageKeyFromUrl } from "@/lib/storage";
 
 /**
  * Medical leave (2026-12-04) — the one place that decides who a leave hides.
@@ -67,4 +68,29 @@ export async function rosterHiddenResolver(): Promise<(meetingStartsAt: Date) =>
     const key = istDateKey(meetingStartsAt);
     return new Set(windows.filter((w) => leaveCovers(w.from, w.to, key)).map((w) => w.memberId));
   };
+}
+
+/**
+ * MedicalLeave.certificateUrl holds the certificate's storage KEY (not a public URL) — the file is only ever opened
+ * through a short-lived signed link from /api/admin/medical-leave/[id]/certificate. A full own-bucket URL is also
+ * understood (defensive), and anything else yields null.
+ */
+export function storedCertificateKey(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (isOwnStorageKey(value, "medicalCertificate")) return value;
+  const key = storageKeyFromUrl(value, "medicalCertificate");
+  return key && isOwnStorageKey(key, "medicalCertificate") ? key : null;
+}
+
+/** An existing leave of this member overlapping [from, to] (IST date keys, inclusive), optionally ignoring one leave id. */
+export function findOverlappingLeave(memberId: string, fromKey: string, toKey: string, ignoreLeaveId?: string) {
+  return db.medicalLeave.findFirst({
+    where: {
+      memberId,
+      ...(ignoreLeaveId ? { id: { not: ignoreLeaveId } } : {}),
+      fromDate: { lte: keyToDbDate(toKey) },
+      toDate: { gte: keyToDbDate(fromKey) },
+    },
+    select: { id: true, fromDate: true, toDate: true },
+  });
 }

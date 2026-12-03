@@ -248,13 +248,18 @@ export default async function MemberActivityDrilldownPage({ params }: { params: 
 
       <ActivitySection id="consumers" title="Consumers brought" empty="No Consumers recorded yet.">
         {consumers.map((c) => (
-          <Row key={c.id} left={[c.name, c.siteProject ?? c.company].filter(Boolean).join(" · ")} right={c.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} />
+          <Row key={c.id} left={[c.name, c.siteProject, c.company, c.phone, c.email].filter(Boolean).join(" · ")} right={c.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} />
         ))}
       </ActivitySection>
 
       <ActivitySection id="visitors-recorded" title="Visitors recorded by the member (not scored)" empty="No Visitors recorded yet.">
         {visitorsRecorded.map((v) => (
-          <Row key={v.id} left={`${v.name} · ${v.companyName} · ${v.phone}`} right={v.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} />
+          <Row
+            key={v.id}
+            left={[v.name, v.companyName, v.phone, v.email].filter(Boolean).join(" · ")}
+            detail={[v.businessActivity, v.description].filter(Boolean).join(" — ") || undefined}
+            right={v.metAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+          />
         ))}
       </ActivitySection>
 
@@ -303,11 +308,14 @@ function ActivitySection({ id, title, empty, children }: { id?: string; title: s
   );
 }
 
-function Row({ left, right }: { left: string; right: string }) {
+function Row({ left, right, detail }: { left: string; right: string; detail?: string }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3 text-sm">
-      <span className="text-neutral-900">{left}</span>
-      <span className="text-neutral-500">{right}</span>
+    <div className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+      <span>
+        <span className="text-neutral-900">{left}</span>
+        {detail ? <span className="mt-0.5 block text-xs text-neutral-500">{detail}</span> : null}
+      </span>
+      <span className="flex-shrink-0 text-neutral-500">{right}</span>
     </div>
   );
 }

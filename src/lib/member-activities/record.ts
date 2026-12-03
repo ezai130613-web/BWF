@@ -45,7 +45,7 @@ const referralSchema = z.object({
     .max(30)
     .optional()
     .transform((v) => v?.trim() || undefined)
-    .refine((v) => !v || /^[+\d][\d\s()-]{5,}$/.test(v), "Enter a valid contact number"),
+    .refine((v) => !v || isPhoneLike(v), "Enter a valid contact number"),
   description: optionalText(),
 });
 
@@ -185,7 +185,9 @@ export async function recordConclave(actor: Actor, input: unknown): Promise<Reco
   return { ok: true, id: conclave.id };
 }
 
-const PHONE_RE = /^[+\d][\d\s()-]{5,}$/;
+const PHONE_RE_SHAPE = /^[+(\d][\d\s()-]{5,}$/;
+/** Looks like a phone number: allowed characters only and at least 6 digits (so "+----" is refused). */
+export const isPhoneLike = (v: string) => PHONE_RE_SHAPE.test(v) && (v.match(/\d/g)?.length ?? 0) >= 6;
 const optionalEmail = () =>
   z
     .string()
@@ -261,7 +263,7 @@ const visitorSchema = z.object({
     .trim()
     .min(1, "Enter the visitor's mobile number")
     .max(30)
-    .refine((v) => PHONE_RE.test(v), "Enter a valid mobile number"),
+    .refine((v) => isPhoneLike(v), "Enter a valid mobile number"),
   email: optionalEmail(),
   companyName: z.string().trim().min(1, "Enter the company name").max(200),
   businessActivity: z.string().trim().min(1, "Enter what the company does").max(500),

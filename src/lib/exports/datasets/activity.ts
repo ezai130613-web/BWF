@@ -30,7 +30,7 @@ const appActivity: ExportDataset = {
           : { OR: [{ [a.replace(/Id$/, "")]: chapterMember }, { [b.replace(/Id$/, "")]: chapterMember }] };
     const single = (field: string) => (memberId ? { [field]: memberId } : scope === "ALL" ? {} : { [field.replace(/Id$/, "")]: chapterMember });
 
-    const [members, referrals, slips, oneToOnes, powerDates, conclaves, consumers, chiefGuests, inductions] = await Promise.all([
+    const [members, referrals, slips, oneToOnes, powerDates, conclaves, consumers, memberVisitors, chiefGuests, inductions] = await Promise.all([
       db.member.findMany({
         where: memberId ? { id: memberId } : chapterMember,
         select: { id: true, name: true, status: true, chapter: { select: { name: true } } },
@@ -65,6 +65,7 @@ const appActivity: ExportDataset = {
         orderBy: { metAt: "desc" },
       }),
       db.consumer.findMany({ where: single("memberId"), include: { member: { include: { chapter: true } } }, orderBy: { metAt: "desc" } }),
+      db.memberVisitor.findMany({ where: single("memberId"), include: { member: { include: { chapter: true } } }, orderBy: { metAt: "desc" } }),
       db.memberChiefGuest.findMany({
         where: single("memberId"),
         include: { member: { include: { chapter: true } } },
@@ -215,8 +216,10 @@ const appActivity: ExportDataset = {
           { header: "Brought By", key: "member", width: 24 },
           { header: "Chapter", key: "chapter", width: 16 },
           { header: "Consumer", key: "name", width: 24 },
+          { header: "Site / Project", key: "siteProject", width: 28 },
           { header: "Company", key: "company", width: 24 },
           { header: "Phone", key: "phone", width: 15 },
+          { header: "Email", key: "email", width: 28 },
           { header: "Notes", key: "notes", width: 30 },
         ],
         rows: consumers.map((c) => ({
@@ -224,9 +227,36 @@ const appActivity: ExportDataset = {
           member: c.member.name,
           chapter: c.member.chapter.name,
           name: c.name,
+          siteProject: c.siteProject,
           company: c.company,
           phone: c.phone,
+          email: c.email,
           notes: c.notes,
+        })),
+      },
+      {
+        name: "Member Visitors",
+        columns: [
+          { header: "Date", key: "date", type: "date", width: 14 },
+          { header: "Recorded By", key: "member", width: 24 },
+          { header: "Chapter", key: "chapter", width: 16 },
+          { header: "Visitor", key: "name", width: 24 },
+          { header: "Phone", key: "phone", width: 15 },
+          { header: "Email", key: "email", width: 28 },
+          { header: "Company", key: "companyName", width: 28 },
+          { header: "What the company does", key: "businessActivity", width: 34 },
+          { header: "Description", key: "description", width: 40 },
+        ],
+        rows: memberVisitors.map((v) => ({
+          date: v.metAt,
+          member: v.member.name,
+          chapter: v.member.chapter.name,
+          name: v.name,
+          phone: v.phone,
+          email: v.email,
+          companyName: v.companyName,
+          businessActivity: v.businessActivity,
+          description: v.description,
         })),
       },
       {

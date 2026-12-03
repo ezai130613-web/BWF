@@ -140,7 +140,17 @@ export type ConclaveRow = {
 };
 export type ConclavesResponse = { items: ConclaveRow[] };
 
-export type ConsumerRow = { id: string; name: string; company: string | null; phone: string | null; notes: string | null; metAt: string };
+export type ConsumerRow = {
+  id: string;
+  name: string;
+  company: string | null;
+  phone: string | null;
+  notes: string | null;
+  metAt: string;
+  /** Added 2026-12 — optional so older app builds ignore them. */
+  email?: string | null;
+  siteProject?: string | null;
+};
 export type ConsumersResponse = { items: ConsumerRow[] };
 
 export type ChiefGuestRow = { id: string; name: string; company: string | null; designation: string | null; notes: string | null; metAt: string };

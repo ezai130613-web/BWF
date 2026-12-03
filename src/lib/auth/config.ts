@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
 import { authorizeLogin } from "@/lib/auth/login";
+import { authorizeHubLogin } from "@/lib/auth/hub-login";
 import { ADMIN_ROLE_KEYS, MEMBER_ROLE_KEYS } from "@/lib/auth/constants";
 
 /** Standard session: expires after 8 hours without activity (the original
@@ -50,6 +51,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           allowUsername: true,
           longLived: credentials?.remember === "true",
         });
+      },
+    }),
+    // Sign-in through the VAYRAHH hub: the token is verified inside authorizeHubLogin (see src/app/sso/vayrahh/route.ts).
+    Credentials({
+      id: "vayrahh-hub",
+      name: "VAYRAHH hub",
+      credentials: { token: { label: "Hub token", type: "text" } },
+      async authorize(credentials) {
+        return authorizeHubLogin(credentials?.token);
       },
     }),
   ],

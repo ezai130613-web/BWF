@@ -16,12 +16,17 @@ const isHonorific = (t: string) => HONORIFICS.includes(t.replace(/\.$/, "").toLo
 const isInitial = (t: string) => INITIAL.test(t);
 
 export function flipInitialFirstName(name: string): string {
-  const tokens = name.trim().split(/\s+/).filter(Boolean);
+  // "K.Ramanathan" / "K.R.Narayanan" (no space after the dots) → "K. Ramanathan" / "K.R. Narayanan".
+  const spaced = name.trim().replace(/^((?:[A-Z]\.)+)(?=[A-Za-z]{2})/, "$1 ");
+  const tokens = spaced.split(/\s+/).filter(Boolean);
   let i = 0;
   while (i < tokens.length && isHonorific(tokens[i])) i++;
   const honorifics = tokens.slice(0, i);
   let j = i;
-  while (j < tokens.length && isInitial(tokens[j])) j++;
+  // A dotless all-caps word ("AK", "RAJ") only counts as an initial when a later word is mixed-case ("Tangavel"),
+  // so a name written entirely in capitals ("RAJ KUMAR") is left alone.
+  const lowerAfter = (idx: number) => tokens.slice(idx + 1).some((t) => /[a-z]/.test(t));
+  while (j < tokens.length && isInitial(tokens[j]) && (tokens[j].includes(".") || lowerAfter(j))) j++;
   const initials = tokens.slice(i, j);
   const rest = tokens.slice(j);
   if (initials.length === 0 || rest.length === 0) return name;

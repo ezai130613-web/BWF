@@ -132,7 +132,16 @@ export async function listConclaves(memberId: string): Promise<ConclavesResponse
 export async function listConsumers(memberId: string): Promise<ConsumersResponse> {
   const items = await db.consumer.findMany({ where: { memberId }, orderBy: { metAt: "desc" } });
   return {
-    items: items.map((c) => ({ id: c.id, name: c.name, company: c.company, phone: c.phone, notes: c.notes, metAt: c.metAt.toISOString() })),
+    items: items.map((c) => ({
+      id: c.id,
+      name: c.name,
+      company: c.company,
+      phone: c.phone,
+      notes: c.notes,
+      metAt: c.metAt.toISOString(),
+      email: c.email,
+      siteProject: c.siteProject,
+    })),
   };
 }
 

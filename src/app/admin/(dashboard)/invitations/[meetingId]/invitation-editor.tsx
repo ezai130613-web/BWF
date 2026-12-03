@@ -327,9 +327,13 @@ export function InvitationEditor({
     setSaving(true);
     setSaveMessage(null);
     try {
-      await saveInvitation(meetingId, values);
-      setSavedJson(JSON.stringify(values));
-      setSaveMessage("Saved.");
+      const result = await saveInvitation(meetingId, values);
+      if (result?.error) {
+        setSaveMessage(result.error);
+      } else {
+        setSavedJson(JSON.stringify(values));
+        setSaveMessage("Saved.");
+      }
     } catch (err) {
       setSaveMessage(err instanceof Error ? err.message : "Couldn't save the invitation.");
     } finally {

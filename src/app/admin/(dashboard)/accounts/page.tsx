@@ -156,7 +156,9 @@ export default async function AccountsPage({
                   <p className="text-xs text-neutral-500">
                     {row.meetingTitle && row.meetingDate
                       ? `${row.meetingTitle} — ${row.meetingDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`
-                      : "Paid from member portal"}
+                      : row.readOnly
+                        ? "Paid online on the Visit page"
+                        : "Paid from member portal"}
                   </p>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-neutral-900">
@@ -175,7 +177,7 @@ export default async function AccountsPage({
                   {row.paymentType === "MEMBERSHIP" && row.memberId ? (
                     <AdminRemarksSummary remarks={remarksByMember.get(row.memberId) ?? []} />
                   ) : null}
-                  {canApprove ? (
+                  {canApprove && !row.readOnly ? (
                     row.type === "MEMBER" ? (
                       <PaymentReviewActions paymentId={row.id} status={row.status} type={row.paymentType ?? "MEETING"} />
                     ) : (
@@ -185,7 +187,7 @@ export default async function AccountsPage({
                   {canApprove && row.type === "MEMBER" && row.status === "APPROVED" ? (
                     <InvoiceActions paymentId={row.id} invoice={row.invoice} />
                   ) : null}
-                  {canApprove && (canUndoApproval(row.method, row.status) || canDeletePayment(row.method, row.status)) ? (
+                  {canApprove && !row.readOnly && (canUndoApproval(row.method, row.status) || canDeletePayment(row.method, row.status)) ? (
                     <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2 border-t border-neutral-100 pt-3">
                       {canUndoApproval(row.method, row.status) ? <UndoApprovalButton kind={row.type === "MEMBER" ? "member" : "visitor"} id={row.id} /> : null}
                       {canDeletePayment(row.method, row.status) ? (

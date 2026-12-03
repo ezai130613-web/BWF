@@ -16,6 +16,7 @@ import { ExpectedAmountNote } from "@/components/admin/expected-amount-note";
 /** Month-by-month grid window around the current month. */
 const GRID_MONTHS_BEFORE = 3;
 const GRID_MONTHS_AHEAD = 3;
+const MEMBER_LIST_LIMIT = 500;
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 
@@ -34,20 +35,20 @@ export default async function PaymentMembersPage({
     const requestedChapterId = scope === "ALL" ? params.chapterId : scope;
     const hasFilter = Boolean(params.q || params.chapterId || params.categoryId);
 
+    // Always list members (2026-11-12) — previously the list stayed empty until
+    // a filter was applied, so Accounts saw a blank page. Filters narrow it.
     const [members, chapters, categories] = await Promise.all([
-      hasFilter
-        ? db.member.findMany({
-            where: {
-              status: "ACTIVE",
-              ...(requestedChapterId ? { chapterId: requestedChapterId } : {}),
-              ...(params.categoryId ? { categoryId: params.categoryId } : {}),
-              ...(params.q ? { name: { contains: params.q, mode: "insensitive" } } : {}),
-            },
-            include: { chapter: true, category: true },
-            orderBy: { name: "asc" },
-            take: 200,
-          })
-        : [],
+      db.member.findMany({
+        where: {
+          status: "ACTIVE",
+          ...(requestedChapterId ? { chapterId: requestedChapterId } : {}),
+          ...(params.categoryId ? { categoryId: params.categoryId } : {}),
+          ...(params.q ? { name: { contains: params.q, mode: "insensitive" } } : {}),
+        },
+        include: { chapter: true, category: true },
+        orderBy: { name: "asc" },
+        take: MEMBER_LIST_LIMIT,
+      }),
       scope === "ALL" ? db.chapter.findMany({ orderBy: { name: "asc" } }) : [],
       db.category.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
     ]);
@@ -119,8 +120,13 @@ export default async function PaymentMembersPage({
               </Link>
             </li>
           ))}
-          {members.length === 0 && hasFilter ? <li className="px-4 py-8 text-center text-sm text-neutral-400">No members matched.</li> : null}
+          {members.length === 0 ? (
+            <li className="px-4 py-8 text-center text-sm text-neutral-400">{hasFilter ? "No members matched." : "No active members yet."}</li>
+          ) : null}
         </ul>
+        {members.length === MEMBER_LIST_LIMIT ? (
+          <p className="text-xs text-neutral-500">Showing the first {MEMBER_LIST_LIMIT} members — search by name or filter to narrow.</p>
+        ) : null}
       </div>
     );
   }

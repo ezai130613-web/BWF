@@ -32,6 +32,8 @@ async function referrerIsValid(memberId: string | undefined, currentReferrerId?:
 function revalidateChiefGuests() {
   revalidatePath("/admin/chief-guests");
   revalidatePath("/");
+  // /chief-guest has its own 1-hour cache — without this a new photo or "Referred by" tag shows late there.
+  revalidatePath("/chief-guest");
 }
 
 export async function createChiefGuest(_prevState: { error?: string } | undefined, formData: FormData) {

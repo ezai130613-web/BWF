@@ -51,14 +51,15 @@ export function CalendarView({ items, todayKey, variant = "public" }: { items: C
     });
   };
 
+  // Cancelled meetings and hidden entries keep their "dimmed" look whatever their kind.
   const chip = (i: CalendarItem) =>
-    i.kind === "meeting"
-      ? i.cancelled
-        ? "bg-red-50 text-red-700 line-through"
-        : "bg-emerald-800 text-ivory-100"
+    i.kind === "meeting" && i.cancelled
+      ? "bg-red-50 text-red-700 line-through"
       : i.hidden
         ? "bg-neutral-200 text-neutral-600"
-        : "bg-gold-400/90 text-emerald-950";
+        : i.kind === "meeting"
+          ? "bg-emerald-800 text-ivory-100"
+          : "bg-gold-400/90 text-emerald-950";
 
   const navBtn = "inline-flex h-9 w-9 items-center justify-center rounded-full border border-neutral-300 bg-white text-emerald-900 hover:bg-neutral-50";
 

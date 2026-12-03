@@ -15,6 +15,12 @@ import { pluralize } from "@/lib/seo/pluralize";
  */
 export type ProgrammaticLandingPage = {
   slug: string;
+  /**
+   * The URL this page had before any rename: built from the category's stable `slug` (set when the category was
+   * created) rather than its current `name`. Renaming a category changes `slug` above (the canonical, name-based
+   * URL) but never this one, so old links keep resolving and are redirected to the canonical URL.
+   */
+  legacySlug: string;
   categoryId: string;
   categoryName: string;
   location: string;
@@ -37,6 +43,7 @@ export async function listProgrammaticLandingPages(): Promise<ProgrammaticLandin
     for (const location of locations) {
       pages.push({
         slug: landingSlugFor(category.name, location),
+        legacySlug: landingSlugFor(category.slug, location),
         categoryId: category.id,
         categoryName: category.name,
         location,
@@ -48,5 +55,6 @@ export async function listProgrammaticLandingPages(): Promise<ProgrammaticLandin
 
 export async function resolveProgrammaticLandingPage(slug: string): Promise<ProgrammaticLandingPage | null> {
   const pages = await listProgrammaticLandingPages();
-  return pages.find((p) => p.slug === slug) ?? null;
+  // Canonical (current-name) URL first; otherwise the pre-rename URL — the caller redirects that to `page.slug`.
+  return pages.find((p) => p.slug === slug) ?? pages.find((p) => p.legacySlug === slug) ?? null;
 }

@@ -28,7 +28,7 @@ export function Header() {
           Builders World Forum
         </Link>
 
-        <nav className="hidden items-center gap-8 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-6 xl:flex 2xl:gap-8" aria-label="Primary">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -40,7 +40,7 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-4 lg:flex">
+        <div className="hidden items-center gap-3 xl:flex 2xl:gap-4">
           <Button href="/visit" variant="secondary" className="px-5 py-2.5 text-xs">
             Visit BWF
           </Button>
@@ -60,7 +60,7 @@ export function Header() {
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-700 text-ivory-100 lg:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-700 text-ivory-100 xl:hidden"
         >
           <span className="relative block h-3 w-4">
             <span
@@ -77,7 +77,7 @@ export function Header() {
       </Container>
 
       {open ? (
-        <div id="mobile-nav" className="border-t border-emerald-700/60 bg-emerald-950 lg:hidden">
+        <div id="mobile-nav" className="border-t border-emerald-700/60 bg-emerald-950 xl:hidden">
           <Container className="flex flex-col gap-1 py-4">
             {NAV_LINKS.map((link) => (
               <Link

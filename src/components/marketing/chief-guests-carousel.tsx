@@ -10,6 +10,8 @@ type Guest = {
   company: string;
   designation: string | null;
   photoUrl: string | null;
+  /** True when the photo is on our own storage host (the only host Next's image optimizer is allowed to fetch). */
+  optimizePhoto: boolean;
   /** The member who invited this guest (ACTIVE members only); href is null when their profile isn't public. */
   referrer: { name: string; company: string; href: string | null } | null;
 };
@@ -91,11 +93,10 @@ function GuestCard({ guest }: { guest: Guest }) {
             fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 45vw, 85vw"
             style={{ objectFit: "cover", objectPosition: "center top" }}
+            // Photos on other hosts (pasted links) can't go through the optimizer, so load them directly.
+            unoptimized={!guest.optimizePhoto}
+            // Next replays an image error that happened before hydration, so onError is enough.
             onError={() => setPhotoFailed(true)}
-            // An image can fail before React attaches onError (server-rendered page) — catch that too.
-            ref={(img) => {
-              if (img && img.complete && img.naturalWidth === 0) setPhotoFailed(true);
-            }}
           />
         </div>
       ) : null}

@@ -21,6 +21,7 @@ export default async function MeetingDetailPage({ params }: { params: Promise<{ 
   const session = await requireAdminSession();
   const permissions = await getUserPermissionKeys(session.user.id);
   const canManageChiefGuests = permissions.has("chief_guests:manage");
+  const canDeletePayments = permissions.has("payments:approve");
 
   const whatsAppOn = isWhatsAppEnabled();
   const [visitors, chiefGuests, reminderLogs, recipients, whatsAppRecipients, activeMemberCount] = await Promise.all([
@@ -170,7 +171,7 @@ export default async function MeetingDetailPage({ params }: { params: Promise<{ 
         </table>
       </div>
 
-      <DeleteMeetingSection meetingId={meeting.id} meetingTitle={meeting.title} summary={deletionSummary} />
+      <DeleteMeetingSection meetingId={meeting.id} meetingTitle={meeting.title} summary={deletionSummary} canDeletePayments={canDeletePayments} />
     </div>
   );
 }

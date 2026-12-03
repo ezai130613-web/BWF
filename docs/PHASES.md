@@ -5118,3 +5118,27 @@ Typecheck + lint clean; smoke-tested in a browser against an isolated local DB (
   GST/name). Failure leaves the status unchanged. Caveat: the new member's first membership year is not auto-marked paid.
 - **Page wording**: removed the explanatory subtitle under headings on 53 admin pages, the member portal `PageHeader` (all pages), and the one-line hint on
   the member login page. Data lines (chapter · category · company, meeting date…) and error/forbidden messages were kept.
+
+### 2026-12-04 (later) — review + bug-fix pass over the last two batches
+
+No schema change. Five independent read-only reviews + a runtime test on an isolated DB (application conversion, medical leave, meeting delete, fee maths,
+~45 pages: all pass) found and fixed:
+
+- **Payments**: online visitor payments now appear (read-only) in the Accounts ledger/totals/export; duplicate open part-term links refused; "Sync with
+  Razorpay" includes visitors; Undo approval is atomic; visitor return-route fallbacks; repeat registrations reuse the recent Visitor and open Razorpay link.
+- **Members/applications**: confirm dialog no longer steals focus; **category rename kept public `<category>-in-<location>` URLs working** (old URL redirects
+  to the new one — earlier note that renames were safe was wrong); clearing a joining date no longer wipes paid ticks; bulk and single-member forms use
+  the same paid-year window; application→PAID: company never merged when GST numbers differ, concurrent PAID is idempotent, more public pages revalidated;
+  company edit duplicate-name check only on rename; manual password reset now behind the recent-sign-in step-up (ReauthGuard).
+- **Meetings/medical leave**: deleting a meeting that has real payment records now needs `payments:approve`; blocked when a payment also covers other
+  meetings; dialog warns on date-based payments and last-meeting-of-month; delete is one transaction with a stale-dialog check; invitation save returns
+  errors instead of throwing; `isOwnStorageUrl` rejects traversal/look-alike hosts; medical certificates are stored as a key and opened via a signed-link
+  route (`/api/admin/medical-leave/[id]/certificate`, `roster:manage` + chapter scope, logged) and removed from storage when replaced/deleted; overlapping
+  leaves refused. **Open decision:** members on medical leave still receive absence warnings.
+- **Public/member/exports**: consumer email/site-project and Member Visitors in exports + admin drilldown + mobile (additive); chief-guest photos on
+  non-storage hosts load unoptimised; referrer search Enter no longer submits; `/chief-guest` revalidated; hidden calendar entries grey; full desktop
+  nav from 1280px (hamburger below, to fit "Member Login").
+- **SSO/support (uncommitted work)**: hub sign-in now fails closed without `VAYRAHH_CLIENT_API_KEY`, token lifetime capped, https required, JWKS refresh
+  throttled; support attachments forced to download with sandbox CSP and a content-type allowlist; query/body/Origin hardening; lint errors fixed.
+  Login-CSRF needs a hub-side state value (not done).
+- **Small**: phone fields need ≥6 digits; `flipInitialFirstName` leaves ALL-CAPS names alone and handles "K.Ramanathan".

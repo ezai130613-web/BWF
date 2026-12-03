@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { getChapterScope, requireAdminSession, requireChapterAccess } from "@/lib/auth/rbac";
+import { getChapterScope, getUserPermissionKeys, requireAdminSession, requireChapterAccess } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
 import { nextMonthOf, planMonthMeetings } from "@/lib/meetings/generate";
 import { istDayRange, parseIstDateTimeLocal } from "@/lib/ist";
@@ -124,36 +124,62 @@ export async function updateMeeting(_prevState: { error?: string } | undefined, 
 
 /**
  * Delete a meeting (2026-12-04) — for sample/test meetings that leak into Accounts.
- * Same permission + chapter scope as editing. The admin must type DELETE; permission,
- * scope and the confirmation are all re-checked here, never trusted from the browser.
- * Attendance, member payments, visitor check-ins/payments, roster, invitation,
- * reminder logs and absence warnings go with it (FK cascade); online-registered
- * visitors and feedback are kept, just unlinked. Invoices already issued for its
- * payments are VOIDED (the number stays on record) rather than orphaned.
+ * Same permission + chapter scope as editing; the admin must type DELETE. Permission, scope, the confirmation
+ * AND what is about to be deleted are all re-checked here inside one transaction, never trusted from the browser:
+ *  - if real money records are attached (approved/invoiced/Accounts-recorded payments, any visitor payment) the
+ *    admin also needs `payments:approve` — the same rule as deleting a payment on the Payments pages;
+ *  - if a payment recorded at this meeting also covers OTHER meeting dates, deleting is blocked (it would wipe
+ *    that coverage) — handle it on the Payments pages first;
+ *  - if what is attached changed since the dialog was opened, nothing is deleted and the admin is asked to reopen it.
+ * Attendance, check-in payments, visitor check-ins/payments, roster, invitation, reminder logs and absence
+ * warnings go with it (FK cascade); online-registered visitors and feedback are kept, just unlinked. Invoices
+ * issued for its payments are VOIDED (the number stays on record) rather than orphaned. Payments made from the
+ * member portal / by Accounts / via Razorpay are tied to DATES, not to the meeting, and are NOT removed.
  */
-export async function deleteMeeting(meetingId: string, confirmation: string): Promise<{ error: string }> {
+export async function deleteMeeting(meetingId: string, confirmation: string, expectedFingerprint: string): Promise<{ error: string }> {
   const meeting = await db.meeting.findUnique({ where: { id: meetingId }, include: { chapter: { select: { name: true } } } });
   if (!meeting) return { error: "This meeting no longer exists (it may already have been deleted)." };
   await requireChapterAccess(meeting.chapterId, "meetings:manage");
   const session = await requireAdminSession();
 
   if (confirmation.trim() !== "DELETE") return { error: "Type DELETE (in capitals) to confirm." };
+  const canDeletePayments = (await getUserPermissionKeys(session.user.id)).has("payments:approve");
 
-  const summary = await meetingDeletionSummary(meetingId);
-  const payments = await db.payment.findMany({
-    where: { meetingId },
-    select: { id: true, type: true, status: true, method: true, amountPaidInr: true, member: { select: { name: true } }, invoice: { select: { number: true } } },
-  });
   const now = new Date();
   const reason = `Meeting "${meeting.title}" was deleted`;
+  const STALE = "What is attached to this meeting changed while this window was open. Nothing was deleted — close it and open it again to review the new list.";
 
+  type Outcome = { error: string } | { summary: Awaited<ReturnType<typeof meetingDeletionSummary>>; payments: PaymentSnapshot[] };
+  type PaymentSnapshot = { member: string; type: string; status: string; method: string; amountInr: string; invoice: string | null };
+
+  let outcome: Outcome;
   try {
-    await db.$transaction([
-      // Invoices keep their number: void them (payment FK would otherwise just go null, leaving a live-looking invoice).
-      ...payments
-        .filter((p) => p.invoice)
-        .map((p) =>
-          db.invoice.update({
+    outcome = await db.$transaction(
+      async (tx): Promise<Outcome> => {
+        // Lock the meeting row: a payment/attendance referencing it can't be added until we commit (it would then fail
+        // its foreign key instead of being silently deleted with the meeting).
+        await tx.$queryRaw`SELECT id FROM meetings WHERE id = ${meetingId} FOR UPDATE`;
+        const summary = await meetingDeletionSummary(meetingId, tx);
+        if (summary.fingerprint !== expectedFingerprint) return { error: STALE };
+        if (summary.crossCoveringPayments > 0) {
+          return {
+            error: `${summary.crossCoveringPayments} payment${summary.crossCoveringPayments === 1 ? "" : "s"} recorded at this meeting also cover other meetings. Deleting it would remove that paid coverage, so it isn't allowed here — review those payments on the Payments pages first (or cancel this meeting instead).`,
+          };
+        }
+        if (summary.needsPaymentsPermission && !canDeletePayments) {
+          return {
+            error:
+              "This meeting has approved, invoiced or Accounts-recorded payments (or visitor payments) attached. Deleting it would delete them, which needs the Payments approval permission — ask Accounts or a Super Admin, or handle those payments on the Payments pages first.",
+          };
+        }
+
+        const payments = await tx.payment.findMany({
+          where: { meetingId },
+          select: { id: true, type: true, status: true, method: true, amountPaidInr: true, member: { select: { name: true } }, invoice: { select: { number: true } } },
+        });
+        // Invoices keep their number: void them (the payment FK would otherwise just go null, leaving a live-looking invoice).
+        for (const p of payments.filter((x) => x.invoice)) {
+          await tx.invoice.update({
             where: { paymentId: p.id },
             data: {
               voidedAt: now,
@@ -161,37 +187,49 @@ export async function deleteMeeting(meetingId: string, confirmation: string): Pr
               voidedByUserId: session.user.id,
               voidSnapshot: { member: p.member.name, type: p.type, method: p.method, amountInr: p.amountPaidInr.toString(), meeting: meeting.title },
             },
-          }),
-        ),
-      db.meeting.delete({ where: { id: meetingId } }),
-    ]);
+          });
+        }
+        await tx.meeting.delete({ where: { id: meetingId } });
+        return {
+          summary,
+          payments: payments.slice(0, 100).map((p) => ({
+            member: p.member.name,
+            type: p.type,
+            status: p.status,
+            method: p.method,
+            amountInr: p.amountPaidInr.toString(),
+            invoice: p.invoice?.number ?? null,
+          })),
+        };
+      },
+      { timeout: 20_000 },
+    );
   } catch (err) {
     console.error("deleteMeeting failed", err);
     return { error: "Couldn't delete the meeting — nothing was changed. Please try again." };
   }
+  if ("error" in outcome) return { error: outcome.error };
 
-  await logActivity({
-    userId: session.user.id,
-    action: "meeting.deleted",
-    entity: "Meeting",
-    entityId: meetingId,
-    metadata: {
-      title: meeting.title,
-      chapter: meeting.chapter.name,
-      chapterId: meeting.chapterId,
-      startsAt: meeting.startsAt.toISOString(),
-      status: meeting.status,
-      removed: summary,
-      payments: payments.slice(0, 100).map((p) => ({
-        member: p.member.name,
-        type: p.type,
-        status: p.status,
-        method: p.method,
-        amountInr: p.amountPaidInr.toString(),
-        invoice: p.invoice?.number ?? null,
-      })),
-    },
-  });
+  // The meeting is already gone: an audit-log failure must not turn a successful delete into an error page.
+  try {
+    await logActivity({
+      userId: session.user.id,
+      action: "meeting.deleted",
+      entity: "Meeting",
+      entityId: meetingId,
+      metadata: {
+        title: meeting.title,
+        chapter: meeting.chapter.name,
+        chapterId: meeting.chapterId,
+        startsAt: meeting.startsAt.toISOString(),
+        status: meeting.status,
+        removed: { ...outcome.summary, fingerprint: undefined },
+        payments: outcome.payments,
+      },
+    });
+  } catch (err) {
+    console.error("deleteMeeting: audit log failed (meeting was deleted)", err);
+  }
 
   for (const path of [
     "/admin/meetings",

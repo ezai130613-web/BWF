@@ -18,6 +18,7 @@ export function MemberMembershipForm({
   memberId,
   joinedKey,
   todayKey,
+  windowEndKey,
   paidTerms,
   inSystem,
 }: {
@@ -25,6 +26,8 @@ export function MemberMembershipForm({
   /** "YYYY-MM-DD" (IST). */
   joinedKey: string;
   todayKey: string;
+  /** today + the fee-due lead time: the last day whose term can be ticked (same window as the bulk table). */
+  windowEndKey: string;
   paidTerms: number[];
   /** Standing of each term (by start year) from payments recorded in this system. */
   inSystem: Record<number, PaymentStanding>;
@@ -37,9 +40,10 @@ export function MemberMembershipForm({
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(joined) && !Number.isNaN(new Date(joined).getTime());
   const firstYear = valid ? Number(joined.slice(0, 4)) : null;
   const currentYear = valid ? termYearAt(joined, todayKey > joined ? todayKey : joined) : null;
+  const lastYear = valid ? termYearAt(joined, windowEndKey > joined ? windowEndKey : joined) : null;
   const terms =
-    valid && firstYear !== null && currentYear !== null
-      ? Array.from({ length: Math.max(0, currentYear - firstYear + 1) }, (_, i) => termFor(joined, firstYear + i))
+    valid && firstYear !== null && lastYear !== null
+      ? Array.from({ length: Math.max(0, lastYear - firstYear + 1) }, (_, i) => termFor(joined, firstYear + i))
       : [];
 
   // Submitted by hand, not via `<form action>`: React 19 resets the form's DOM after an
@@ -92,6 +96,8 @@ export function MemberMembershipForm({
               return (
                 <li key={t.year}>
                   <label className="flex items-center gap-2 text-sm text-neutral-800">
+                    {/* A disabled box isn't submitted — keep a manual tick for a year that is ALSO paid on the website. */}
+                    {sys === "APPROVED" && checked.has(t.year) ? <input type="hidden" name="paidTerm" value={t.year} /> : null}
                     <input
                       type="checkbox"
                       name="paidTerm"

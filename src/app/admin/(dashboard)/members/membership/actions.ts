@@ -42,7 +42,14 @@ export async function saveMembershipBulk(_prev: BulkMembershipState | undefined,
     const rawJoined = String(formData.get(`joined_${m.id}`) ?? "");
     const oldKey = istDateKey(m.joinedAt);
     let joinedKey = oldKey;
-    if (rawJoined) {
+    if (!rawJoined) {
+      // A cleared date field renders no tick boxes, so nothing would be submitted for this row — saving it would wipe the
+      // member's stored paid years. Leave the row exactly as it is and say so.
+      rejected.push(`${names.get(m.id) ?? "A member"}: the joining date was blank, so this row was left unchanged.`);
+      applied[m.id] = { paid: [...m.membershipPaidTerms].sort((a, b) => a - b), joined: oldKey };
+      continue;
+    }
+    {
       const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawJoined);
       if (!match) return { error: `A joining date isn't valid (${rawJoined}).` };
       const d = istToUtc(Number(match[1]), Number(match[2]) - 1, Number(match[3]));

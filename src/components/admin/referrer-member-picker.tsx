@@ -32,6 +32,10 @@ export function ReferrerMemberPicker({ members, defaultValue }: { members: Refer
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        // Enter in this search box must not submit (and save) the surrounding chief-guest form.
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
         placeholder="Type a member's name or company to search…"
         className={input}
       />
