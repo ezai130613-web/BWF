@@ -17,7 +17,7 @@ export default async function DetailedReportsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader icon={FileBarChart} title="Detailed Reports" description="Go beyond the numbers — exactly who, what, and when." />
+      <PageHeader icon={FileBarChart} title="Detailed Reports" />
 
       <nav className="flex gap-2 overflow-x-auto whitespace-nowrap pb-1">
         {TABS.map((t) => (

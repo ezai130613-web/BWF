@@ -27,10 +27,6 @@ export default async function VisitorsAttendancePage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Visitors Attendance</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Meeting-wise visitor check-ins — total registered, checked in, member-invited, and
-            other-source visitors.
-          </p>
         </div>
         <div className="flex items-center gap-4">
           <ExportButton dataset="visitor-attendance" params={{ chapterId }} />

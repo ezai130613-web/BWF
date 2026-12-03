@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requirePermission } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { getCalendarItems } from "@/lib/calendar/items";
@@ -22,14 +21,6 @@ export default async function AdminCalendarPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Calendar
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          What visitors see on the homepage calendar: every chapter meeting (added automatically from{" "}
-          <Link href="/admin/meetings" className="underline hover:text-emerald-800">
-            Meetings
-          </Link>
-          ) plus the events and activities you add below. Cancelled meetings and hidden events show here
-          but not on the website. Times are IST.
-        </p>
       </div>
 
       <CalendarView items={items} todayKey={todayKey} variant="admin" />

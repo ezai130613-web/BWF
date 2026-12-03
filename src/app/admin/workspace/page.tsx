@@ -40,10 +40,6 @@ export default async function WorkspaceSelectPage() {
           Builders World Forum
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-900">Select Admin Workspace</h1>
-        <p className="mt-2 max-w-md text-sm text-neutral-600">
-          Choose which side of the admin you want to work in — you can switch anytime from the
-          sidebar.
-        </p>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {available.includes("website") ? (

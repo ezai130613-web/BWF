@@ -58,7 +58,7 @@ export default async function MemberReportsPage({
 
   return (
     <div className="flex flex-col gap-10">
-      <PageHeader icon={BarChart3} title="My Activity" description="Your BWF activity — this week at a glance, and over a longer period below." />
+      <PageHeader icon={BarChart3} title="My Activity" />
 
       <div>
         <h2 className="text-sm font-semibold text-neutral-900">This Week</h2>

@@ -30,10 +30,6 @@ export default async function ApplicationsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Membership Applications</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Approval alone never creates a public member (brief §17) — convert an application from
-            its own page once payment is confirmed.
-          </p>
         </div>
         <ExportButton dataset="applications" />
       </div>

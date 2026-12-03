@@ -38,9 +38,6 @@ export default async function ScriptWritingPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Script Writing</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Chat with the AI assistant to draft and refine scripts, captions, and content ideas — save any reply straight into My Scripts below.
-          </p>
         </div>
         <ExportButton dataset="marketing" />
       </div>

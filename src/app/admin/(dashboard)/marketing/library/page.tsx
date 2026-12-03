@@ -19,9 +19,6 @@ export default async function MarketingLibraryPage() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
               <AdminPageIcon />Content Library</h1>
-            <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-              Every video uploaded once here can be scheduled to any combination of platforms — reused, not re-uploaded.
-            </p>
           </div>
           <ExportButton dataset="marketing" />
         </div>

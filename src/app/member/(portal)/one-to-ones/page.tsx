@@ -22,7 +22,6 @@ export default async function MemberOneToOnesPage() {
       <PageHeader
         icon={Users}
         title="One-to-Ones"
-        description="A dedicated meeting between two BWF members outside the regular chapter meeting — a chance to understand each other's business deeply. Recorded once, it counts for both of you."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

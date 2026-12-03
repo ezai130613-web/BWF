@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requirePermission, requireRecentAuth } from "@/lib/auth/rbac";
 import { hashPassword } from "@/lib/auth/password";
-import { ADMIN_ROLE_KEYS } from "@/lib/auth/constants";
 import { assignUsernames, generateTemporaryPassword } from "@/lib/auth/member-credentials";
 import { memberCredentialsPdf } from "@/lib/auth/credentials-pdf";
 import { logActivity } from "@/lib/audit";
@@ -14,6 +13,10 @@ import { logActivity } from "@/lib/audit";
  * (`users:manage`), behind the same 15-minute recent-auth step-up as other
  * account-level actions. Usernames/password scheme: see
  * src/lib/auth/member-credentials.ts. Only hashes are stored.
+ *
+ * Only creates logins for members who have none. Resetting a password is done
+ * one member at a time, by hand, on the member's own page (2026-12-04) — the
+ * old "reset everyone" / bulk-reissue actions were removed on purpose.
  */
 
 export type IssuedCredential = {
@@ -28,7 +31,6 @@ export type IssuedCredential = {
 export type CredentialsResult = { error?: string; issued?: IssuedCredential[]; skipped?: number };
 
 const HASH_BATCH = 8;
-const UPDATE_BATCH = 20;
 
 /** A fresh temporary password and its salted hash per account. */
 async function freshPasswords(count: number) {
@@ -108,120 +110,6 @@ export async function generateMemberCredentials(): Promise<CredentialsResult> {
 
   revalidatePath("/admin/member-credentials");
   return { issued, skipped };
-}
-
-type ResettableMember = {
-  id: string;
-  name: string;
-  userId: string | null;
-  chapter: { name: string };
-  category: { name: string };
-  user: { username: string | null; email: string | null } | null;
-};
-
-/**
- * New temporary password for each given member's login, back on the forced
- * first-login activation. Username and email are kept. sessionVersion bump
- * signs out every open session; clears any lockout from failed tries.
- */
-async function resetLogins(members: ResettableMember[]): Promise<IssuedCredential[]> {
-  const { passwords, hashes } = await freshPasswords(members.length);
-  const now = new Date();
-
-  // Small batches: one transaction over ~150 updates outran Prisma's 5s
-  // transaction timeout against the hosted database (2026-10-21).
-  for (let start = 0; start < members.length; start += UPDATE_BATCH) {
-    await db.$transaction(
-      members.slice(start, start + UPDATE_BATCH).map((m, j) =>
-        db.user.update({
-          where: { id: m.userId! },
-          data: {
-            password: hashes[start + j],
-            mustChangePassword: true,
-            temporaryPasswordIssuedAt: now,
-            sessionVersion: { increment: 1 },
-            failedLoginCount: 0,
-            lockedUntil: null,
-          },
-        }),
-      ),
-    );
-  }
-
-  return members.map((m, i) => ({
-    memberId: m.id,
-    memberName: m.name,
-    chapter: m.chapter.name,
-    category: m.category.name,
-    // The one member granted access by email before usernames existed signs in with that email.
-    username: m.user!.username ?? m.user!.email ?? "—",
-    password: passwords[i],
-  }));
-}
-
-/** Resets not-yet-activated members back to a fresh temporary password (e.g. after lockouts or a hijack attempt). */
-export async function reissueTemporaryCredentials(memberIds: string[]): Promise<CredentialsResult> {
-  const session = await requirePermission("users:manage");
-  requireRecentAuth(session);
-
-  const members = await db.member.findMany({
-    where: { id: { in: memberIds }, user: { mustChangePassword: true, username: { not: null } } },
-    include: { chapter: true, category: true, user: true },
-    orderBy: [{ chapter: { name: "asc" } }, { name: "asc" }],
-  });
-
-  const issued = await resetLogins(members);
-
-  await logActivity({
-    userId: session.user.id,
-    action: "member.credentials_reissued",
-    entity: "Member",
-    metadata: { count: members.length },
-  });
-
-  revalidatePath("/admin/member-credentials");
-  return { issued, skipped: memberIds.length - members.length };
-}
-
-/**
- * Fresh start for every ACTIVE member (client request, 2026-10-21): creates
- * logins for members without one, and gives every existing member login —
- * activated or not — a new temporary password and forces activation again.
- * Accounts that also hold an admin role are left alone.
- */
-export async function resetAllMemberCredentials(): Promise<CredentialsResult> {
-  const session = await requirePermission("users:manage");
-  requireRecentAuth(session);
-
-  const created = await createMissingLogins();
-  const createdIds = new Set(created.issued.map((c) => c.memberId));
-
-  const members = (
-    await db.member.findMany({
-      where: {
-        status: "ACTIVE",
-        userId: { not: null },
-        user: { roles: { none: { role: { key: { in: ADMIN_ROLE_KEYS } } } } },
-      },
-      include: { chapter: true, category: true, user: true },
-      orderBy: [{ chapter: { name: "asc" } }, { name: "asc" }],
-    })
-  ).filter((m) => !createdIds.has(m.id));
-
-  const reset = await resetLogins(members);
-  const issued = [...created.issued, ...reset].sort(
-    (a, b) => a.chapter.localeCompare(b.chapter) || a.memberName.localeCompare(b.memberName),
-  );
-
-  await logActivity({
-    userId: session.user.id,
-    action: "member.credentials_reset_all",
-    entity: "Member",
-    metadata: { reset: reset.length, created: created.issued.length, skipped: created.skipped },
-  });
-
-  revalidatePath("/admin/member-credentials");
-  return { issued, skipped: created.skipped };
 }
 
 /** The just-issued sheet as a PDF (base64). Built from what the admin's browser holds; nothing is stored. */

@@ -46,14 +46,6 @@ export default async function UnpaidMembersPage({
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Members who have not paid
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Active members who have not paid. Click a member&rsquo;s name to see everything they have and haven&rsquo;t paid.
-            Annual fees depend on each member&rsquo;s joining date —{" "}
-            <Link href="/admin/members/membership" className="underline hover:text-emerald-800">
-              set joining dates &amp; paid years here
-            </Link>
-            .
-          </p>
         </div>
         <ReportDownloads report="unpaid-members" params={downloadParams} />
       </div>

@@ -60,9 +60,6 @@ export default async function AttendanceMembersPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Attendance — Member-wise View</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Search a member to see their full attendance history and percentage.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <ExportButton

@@ -28,10 +28,6 @@ export default async function ChiefGuestsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Chief Guests</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Business leaders and decision-makers who&rsquo;ve visited BWF meetings — shown as social
-            proof in the homepage carousel. No fixed limit on how many can be added.
-          </p>
         </div>
         <ExportButton dataset="chief-guests" />
       </div>

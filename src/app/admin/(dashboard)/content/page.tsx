@@ -29,10 +29,6 @@ export default async function ContentPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Website Content</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Named copy blocks the public site reads at render time (brief §62) — not a full page
-          builder. Leave a field blank to fall back to the site&rsquo;s default copy.
-        </p>
       </div>
 
       {[...bySection.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([section, items]) => (

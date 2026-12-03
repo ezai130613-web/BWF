@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   credentialsPdf,
   generateMemberCredentials,
-  reissueTemporaryCredentials,
-  resetAllMemberCredentials,
   type IssuedCredential,
 } from "@/app/admin/(dashboard)/member-credentials/actions";
 
@@ -59,15 +57,12 @@ async function downloadPdf(rows: IssuedCredential[]): Promise<string | null> {
   return null;
 }
 
-const RESET_ALL_PHRASE = "RESET ALL";
-
 export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [issued, setIssued] = useState<IssuedCredential[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
   const [filter, setFilter] = useState<"ALL" | CredentialMemberRow["state"]>("ALL");
 
   const counts = useMemo(
@@ -79,7 +74,6 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
     [rows],
   );
   const visible = filter === "ALL" ? rows : rows.filter((r) => r.state === filter);
-  const pendingIds = rows.filter((r) => r.state === "PENDING").map((r) => r.id);
 
   function run(action: () => Promise<{ error?: string; issued?: IssuedCredential[]; skipped?: number }>, verb: string) {
     setError(null);
@@ -92,7 +86,6 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
           return;
         }
         setIssued(result.issued ?? []);
-        setSelected([]);
         setMessage(
           `${verb} ${result.issued?.length ?? 0} credential${result.issued?.length === 1 ? "" : "s"}` +
             (result.skipped ? ` · ${result.skipped} skipped (already had a login or changed meanwhile)` : "") +
@@ -128,44 +121,6 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
           className="rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
         >
           {pending ? "Working…" : `Generate Member Login Credentials (${counts.NONE})`}
-        </button>
-        <button
-          type="button"
-          disabled={pending || selected.length === 0}
-          onClick={() => {
-            if (confirm(`Give ${selected.length} not-yet-activated member(s) a new temporary password?`)) {
-              run(() => reissueTemporaryCredentials(selected), "Reset");
-            }
-          }}
-          className="rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:border-neutral-400 disabled:opacity-50"
-        >
-          Reset to temporary password ({selected.length})
-        </button>
-        <p className="text-xs text-neutral-500">Reset works only for members who haven&rsquo;t activated yet.</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-200 bg-red-50/50 p-4">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-red-800">Reset ALL members</h2>
-          <p className="mt-1 text-xs text-red-800/80">
-            Gives every active member ({rows.length}) a new temporary password — including the {counts.ACTIVATED} who
-            already activated — and creates logins for anyone without one. Usernames stay the same. Everyone&rsquo;s
-            current password stops working and they&rsquo;re signed out; each must activate again. Tell members before
-            you do this, and download the PDF straight away: the passwords are shown only once.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={pending || rows.length === 0}
-          onClick={() => {
-            const typed = prompt(
-              `This resets the password of all ${rows.length} active members and signs them all out.\n\nType ${RESET_ALL_PHRASE} to continue.`,
-            );
-            if (typed?.trim().toUpperCase() === RESET_ALL_PHRASE) run(resetAllMemberCredentials, "Issued");
-          }}
-          className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-600 disabled:opacity-50"
-        >
-          {pending ? "Working…" : `Reset ALL members (${rows.length})`}
         </button>
       </div>
 
@@ -254,21 +209,11 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
               {f === "ALL" ? `All (${rows.length})` : `${STATE_LABEL[f].text} (${counts[f]})`}
             </button>
           ))}
-          {pendingIds.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setSelected(selected.length === pendingIds.length ? [] : pendingIds)}
-              className="ml-auto text-xs text-neutral-600 underline"
-            >
-              {selected.length === pendingIds.length ? "Clear selection" : "Select all not-activated"}
-            </button>
-          ) : null}
         </div>
         <div className="mt-3 overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
               <tr>
-                <th className="w-10 px-3 py-3" />
                 <th className="px-3 py-3 font-medium">Member</th>
                 <th className="px-3 py-3 font-medium">Chapter</th>
                 <th className="px-3 py-3 font-medium">Category</th>
@@ -279,19 +224,6 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
             <tbody className="divide-y divide-neutral-100">
               {visible.map((r) => (
                 <tr key={r.id}>
-                  <td className="px-3 py-2">
-                    {r.state === "PENDING" ? (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${r.name}`}
-                        checked={selected.includes(r.id)}
-                        onChange={() =>
-                          setSelected((prev) => (prev.includes(r.id) ? prev.filter((x) => x !== r.id) : [...prev, r.id]))
-                        }
-                        className="h-4 w-4 rounded border-neutral-300"
-                      />
-                    ) : null}
-                  </td>
                   <td className="px-3 py-2 text-neutral-900">{r.name}</td>
                   <td className="px-3 py-2 text-neutral-600">{r.chapter}</td>
                   <td className="px-3 py-2 text-neutral-600">{r.category}</td>

@@ -14,7 +14,6 @@ export default async function MemberChiefGuestsBroughtPage() {
       <PageHeader
         icon={Award}
         title="Chief Guests"
-        description="Business leaders and decision-makers you've invited to a chapter meeting."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdminSession, requireChapterAccess } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
-import { hashPassword } from "@/lib/auth/password";
+import { hashPassword, newPasswordSchema } from "@/lib/auth/password";
+import { ADMIN_ROLE_KEYS } from "@/lib/auth/constants";
 import { assignUsernames, generateTemporaryPassword } from "@/lib/auth/member-credentials";
 import { computeActiveSlotKey, SLOT_TAKEN_ERROR } from "@/lib/members/slot";
 import { memberProfileFieldsSchema, normalizeMemberProfileFields } from "@/lib/members/profile-fields";
@@ -183,9 +184,24 @@ export async function createMember(_prevState: CreateMemberState | undefined, fo
   return { savedAt: Date.now() };
 }
 
-export async function updateMemberStatus(memberId: string, status: $Enums.MemberStatus) {
+/** The word an admin must type before a member is deactivated / reactivated. */
+function statusConfirmWord(status: $Enums.MemberStatus) {
+  return status === "ACTIVE" ? "reactivate" : "deactivate";
+}
+
+/**
+ * Deactivate / reactivate a member. `confirmation` must be the typed word
+ * ("deactivate" or "reactivate"), re-checked here so the action can't be fired
+ * without the confirmation dialog.
+ */
+export async function updateMemberStatus(memberId: string, status: $Enums.MemberStatus, confirmation: string): Promise<{ error?: string }> {
   const member = await db.member.findUniqueOrThrow({ where: { id: memberId } });
   await requireChapterAccess(member.chapterId, "members:manage");
+
+  if (String(confirmation ?? "").trim().toLowerCase() !== statusConfirmWord(status)) {
+    return { error: `Type "${statusConfirmWord(status)}" to confirm.` };
+  }
+  if (member.status === status) return { error: `This member is already ${status.toLowerCase()} — refresh the page.` };
 
   try {
     await db.member.update({
@@ -197,7 +213,7 @@ export async function updateMemberStatus(memberId: string, status: $Enums.Member
     });
   } catch (error) {
     if (isUniqueConstraintError(error, "activeSlotKey")) {
-      throw new Error(SLOT_TAKEN_ERROR);
+      return { error: SLOT_TAKEN_ERROR };
     }
     throw error;
   }
@@ -206,7 +222,7 @@ export async function updateMemberStatus(memberId: string, status: $Enums.Member
     action: "member.status_changed",
     entity: "Member",
     entityId: memberId,
-    metadata: { status },
+    metadata: { status, previousStatus: member.status },
   });
 
   revalidatePath("/admin/members");
@@ -216,6 +232,7 @@ export async function updateMemberStatus(memberId: string, status: $Enums.Member
   revalidatePath("/members");
   revalidatePath("/members/[slug]", "page");
   revalidatePath("/apply");
+  return {};
 }
 
 const updateProfileSchema = memberProfileFieldsSchema.extend({ memberId: z.string() });
@@ -398,27 +415,90 @@ export async function createMemberLogin(memberId: string): Promise<MemberLoginRe
   return { error: "Couldn't create the login — please try again." };
 }
 
-/** Puts a not-yet-activated member back on the temporary password (forgotten, locked out, or a suspected misuse). */
-export async function resetMemberTemporaryPassword(memberId: string): Promise<MemberLoginResult> {
-  const member = await db.member.findUniqueOrThrow({ where: { id: memberId }, include: { user: true } });
-  const session = await requireChapterAccess(member.chapterId, "members:manage").then(() => requireAdminSession());
-  if (!member.user?.username || !member.user.mustChangePassword) {
-    return { error: "This member has already activated their account — they can use “Forgot password” instead." };
-  }
-  const temporaryPassword = generateTemporaryPassword();
-  await db.user.update({
-    where: { id: member.user.id },
-    data: {
-      password: await hashPassword(temporaryPassword),
-      temporaryPasswordIssuedAt: new Date(),
-      sessionVersion: { increment: 1 },
-      failedLoginCount: 0,
-      lockedUntil: null,
-    },
+export type ManualPasswordResult = { error?: string; username?: string; created?: boolean };
+
+const MANUAL_PASSWORD_MAX = 128;
+
+/**
+ * The one way to reset a member's password (client request, 2026-12-04): the
+ * admin types a temporary password by hand — any 4+ characters, letters and/or
+ * numbers, no complexity rules. Works for every member, activated or not, any
+ * number of times; a member with no login yet gets one created with it. The
+ * member must choose their own password after signing in with it
+ * (mustChangePassword → /member/activate). Every open session is signed out
+ * and any lockout cleared. The password itself is never logged.
+ */
+export async function setMemberManualPassword(memberId: string, password: string, confirmPassword?: string): Promise<ManualPasswordResult> {
+  const member = await db.member.findUnique({
+    where: { id: memberId },
+    include: { user: { include: { roles: { include: { role: { select: { key: true } } } } } } },
   });
-  await logActivity({ userId: session.user.id, action: "member.credentials_reissued", entity: "Member", entityId: memberId, metadata: { count: 1 } });
-  revalidatePath(`/admin/members/${memberId}`);
-  return { username: member.user.username, password: temporaryPassword };
+  if (!member) return { error: "Member not found." };
+  const session = await requireChapterAccess(member.chapterId, "members:manage").then(() => requireAdminSession());
+
+  const parsed = newPasswordSchema.max(MANUAL_PASSWORD_MAX, `Keep the password under ${MANUAL_PASSWORD_MAX} characters.`).safeParse(password);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a password of at least 4 characters." };
+  if (confirmPassword !== undefined && confirmPassword !== "" && confirmPassword !== password) {
+    return { error: "The two passwords don't match." };
+  }
+
+  const passwordHash = await hashPassword(parsed.data);
+  const now = new Date();
+
+  if (member.user) {
+    // A member login that also holds an admin role is an admin account — never
+    // resettable from a member page (a Chapter Admin could otherwise take over a Super Admin).
+    if (member.user.roles.some((r) => ADMIN_ROLE_KEYS.includes(r.role.key))) {
+      return { error: "This member's login also has an admin role — its password can't be reset from here." };
+    }
+    await db.user.update({
+      where: { id: member.user.id },
+      data: {
+        password: passwordHash,
+        mustChangePassword: true,
+        temporaryPasswordIssuedAt: now,
+        sessionVersion: { increment: 1 },
+        failedLoginCount: 0,
+        lockedUntil: null,
+      },
+    });
+    await logActivity({ userId: session.user.id, action: "member.password_reset_manual", entity: "Member", entityId: memberId, metadata: { created: false } });
+    revalidatePath(`/admin/members/${memberId}`);
+    revalidatePath("/admin/member-credentials");
+    return { username: member.user.username ?? member.user.email ?? undefined, created: false };
+  }
+
+  if (member.status !== "ACTIVE") return { error: "Only active members can be given a login." };
+
+  const memberRole = await db.role.findUniqueOrThrow({ where: { key: "MEMBER" } });
+  // Retry once if another admin took the same next number at the same moment.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const username = (await assignUsernames([{ id: member.id, chapterId: member.chapterId }])).get(member.id)!;
+    try {
+      await db.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            name: member.name,
+            username,
+            password: passwordHash,
+            mustChangePassword: true,
+            temporaryPasswordIssuedAt: now,
+            roles: { create: { roleId: memberRole.id } },
+          },
+        });
+        const linked = await tx.member.updateMany({ where: { id: member.id, userId: null }, data: { userId: user.id } });
+        if (linked.count !== 1) throw new Error("already-linked");
+      });
+      await logActivity({ userId: session.user.id, action: "member.password_reset_manual", entity: "Member", entityId: memberId, metadata: { created: true, username } });
+      revalidatePath(`/admin/members/${memberId}`);
+      revalidatePath("/admin/member-credentials");
+      return { username, created: true };
+    } catch (err) {
+      if (err instanceof Error && err.message === "already-linked") return { error: "This member was just given a login by someone else — reload the page and try again." };
+      if (attempt === 1) return { error: "Couldn't create the login — please try again." };
+    }
+  }
+  return { error: "Couldn't create the login — please try again." };
 }
 
 export async function toggleMemberPortalAccess(memberId: string) {

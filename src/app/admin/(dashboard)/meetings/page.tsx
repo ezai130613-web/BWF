@@ -17,14 +17,14 @@ const STATUS_STYLES: Record<string, string> = {
 export default async function MeetingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ chapterId?: string }>;
+  searchParams: Promise<{ chapterId?: string; deleted?: string }>;
 }) {
   const scope = await getChapterScope("meetings:manage");
   const chapterFilter = scope === "ALL" ? {} : { chapterId: scope };
   // Roster Sheets' "+ Create a new meeting" link (src/app/admin/(dashboard)/roster/page.tsx)
   // passes ?chapterId= so the create form below starts pre-scoped to that
   // chapter instead of asking the admin to pick it again.
-  const { chapterId: preselectChapterId } = await searchParams;
+  const { chapterId: preselectChapterId, deleted: deletedTitle } = await searchParams;
 
   const session = await requireAdminSession();
   const now = new Date();
@@ -47,13 +47,15 @@ export default async function MeetingsPage({
 
   return (
     <div className="flex flex-col gap-8">
+      {deletedTitle ? (
+        <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Meeting &ldquo;{deletedTitle.slice(0, 200)}&rdquo; was deleted, along with its attendance, payments and visitor check-ins.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Meetings</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Chapter meetings that visitors can register to attend online (brief §21/§23). Times are IST.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ExportButton dataset="meetings" />

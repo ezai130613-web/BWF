@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
 import { updateMemberMembership } from "@/app/admin/(dashboard)/members/actions";
 import { formatTerm, termFor, termYearAt } from "@/lib/payments/membership-term";
 
@@ -28,7 +29,8 @@ export function MemberMembershipForm({
   /** Standing of each term (by start year) from payments recorded in this system. */
   inSystem: Record<number, PaymentStanding>;
 }) {
-  const [state, formAction, pending] = useActionState(updateMemberMembership, {} as { error?: string; saved?: boolean });
+  const [state, setState] = useState<{ error?: string; saved?: boolean }>({});
+  const [pending, startTransition] = useTransition();
   const [joined, setJoined] = useState(joinedKey);
   const [checked, setChecked] = useState(() => new Set(paidTerms));
 
@@ -40,8 +42,22 @@ export function MemberMembershipForm({
       ? Array.from({ length: Math.max(0, currentYear - firstYear + 1) }, (_, i) => termFor(joined, firstYear + i))
       : [];
 
+  // Submitted by hand, not via `<form action>`: React 19 resets the form's DOM after an
+  // action, which un-ticked saved boxes on screen (and a second Save then removed them).
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      try {
+        setState(await updateMemberMembership(undefined, formData));
+      } catch {
+        setState({ error: "Couldn't save — check your connection and try again." });
+      }
+    });
+  }
+
   return (
-    <form action={formAction} className="rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-sm">
+    <form onSubmit={onSubmit} className="rounded-2xl border border-neutral-200/80 bg-white p-6 shadow-sm">
       <input type="hidden" name="memberId" value={memberId} />
       <h2 className="text-sm font-semibold text-neutral-900">Annual membership</h2>
       <p className="mt-1 max-w-2xl text-xs text-neutral-500">
@@ -49,7 +65,7 @@ export function MemberMembershipForm({
       </p>
 
       <p className="mt-1 text-xs text-neutral-500">
-        Many members at once? Use <a href="/admin/members/membership" className="underline hover:text-emerald-800">Joining Dates &amp; Paid Years</a> in the menu.
+        Many members at once? Use <Link href="/admin/members/membership" className="underline hover:text-emerald-800">Joining Dates &amp; Paid Years</Link> in the menu.
       </p>
 
       <label className="mt-4 flex max-w-xs flex-col gap-1 text-sm font-medium text-neutral-800">

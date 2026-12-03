@@ -10,6 +10,7 @@ const ACCEPT_BY_KIND: Record<MediaKind, string> = {
   marketingVideo: "video/mp4,video/quicktime",
   paymentProof: "image/jpeg,image/png,image/webp,image/avif,image/gif,application/pdf",
   identityDocument: "image/jpeg,image/png,image/webp,application/pdf",
+  medicalCertificate: "image/jpeg,image/png,image/webp,application/pdf",
 };
 
 /**

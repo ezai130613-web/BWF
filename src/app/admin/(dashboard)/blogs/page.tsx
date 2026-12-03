@@ -43,10 +43,6 @@ export default async function BlogsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Blog</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Start a draft here, then fill in content/SEO/FAQ on the post&rsquo;s own page. Posts
-            members submit for review (brief §31) show up here too, marked Pending.
-          </p>
         </div>
         <ExportButton dataset="blogs" />
       </div>

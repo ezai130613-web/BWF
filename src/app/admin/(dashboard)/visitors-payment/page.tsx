@@ -71,10 +71,6 @@ export default async function VisitorsPaymentPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Visitors Payment</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Visitor meeting payment submissions — independent of Visitors Attendance and Member
-            Payments. Pending submissions are never counted as verified receipts.
-          </p>
         </div>
         <ExportButton
           dataset="visitor-payments"

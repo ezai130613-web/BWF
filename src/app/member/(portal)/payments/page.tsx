@@ -134,11 +134,6 @@ export default async function MemberPaymentsPage({ searchParams }: { searchParam
       <PageHeader
         icon={Wallet}
         title="Payments"
-        description={
-          online
-            ? "Pay your meeting fee (by meeting) or your annual BWF membership online with Razorpay, or by cash / QR / transfer with a screenshot. You need both paid to check in at a meeting."
-            : "Pay your meeting fee (by meeting) or your annual BWF membership here. Upload the screenshot — once BWF approves it, the meetings it covers get a tick below. You need both paid to check in at a meeting."
-        }
       />
 
       {onlineResult === "paid" ? (

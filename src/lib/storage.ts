@@ -79,6 +79,12 @@ export const MEDIA_KINDS = {
     contentTypes: ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif", "application/pdf"],
     maxBytes: 10 * 1024 * 1024,
   },
+  /// Medical Leave page (2026-12-04) — an optional medical certificate, image or PDF.
+  medicalCertificate: {
+    folder: "medical-certificates",
+    contentTypes: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+    maxBytes: 10 * 1024 * 1024,
+  },
   /// Apply form Aadhaar card (2026-10-19). Uploaded publicly (signed-out
   /// applicants) but its URL is never handed out: the application stores
   /// only the object key, and admins read it via createSignedDownloadUrl().

@@ -19,6 +19,7 @@ import type { InvitationFormValues, InvitationSourceData } from "./types";
 
 const DEFAULT_BACKGROUND = "/images/homepage-chapter-meeting.jpg";
 const QR_CAPTION = { LOCATION: "Scan the QR for location", REGISTRATION: "Scan the QR to register", PAYMENT: "Scan the QR to pay" } as const;
+const CUSTOM_QR_PIXELS = 420;
 
 /** Poster fonts come from next/font CSS variables set on the page wrapper. */
 function readFonts(el: Element | null): InvitationPosterFonts {
@@ -44,6 +45,27 @@ async function loadPosterImage(url: string) {
   // Same-origin assets draw directly; our R2 uploads go through the server
   // proxy so the canvas never taints (spec requirement #9).
   return loadImage(url.startsWith("/") ? url : await imageUrlToDataUrl(url));
+}
+
+/**
+ * An uploaded QR image may not be square; the poster slot is, so centre it on a
+ * white square (never stretched — a stretched QR can stop scanning). The source
+ * is a data: URL from the server proxy, so this offscreen canvas stays untainted.
+ */
+async function toSquareQr(url: string): Promise<HTMLImageElement> {
+  const img = await loadPosterImage(url);
+  const canvas = document.createElement("canvas");
+  canvas.width = CUSTOM_QR_PIXELS;
+  canvas.height = CUSTOM_QR_PIXELS;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, CUSTOM_QR_PIXELS, CUSTOM_QR_PIXELS);
+  const scale = Math.min(CUSTOM_QR_PIXELS / img.naturalWidth, CUSTOM_QR_PIXELS / img.naturalHeight);
+  const w = img.naturalWidth * scale;
+  const h = img.naturalHeight * scale;
+  ctx.drawImage(img, (CUSTOM_QR_PIXELS - w) / 2, (CUSTOM_QR_PIXELS - h) / 2, w, h);
+  return loadImage(canvas.toDataURL("image/png"));
 }
 
 function slugForFilename(label: string) {
@@ -89,6 +111,8 @@ export function InvitationEditor({
   // each picks up its new value (MediaUploadField reads defaultValue once).
   const [guestFieldsKey, setGuestFieldsKey] = useState(0);
   const [catalogPick, setCatalogPick] = useState("");
+  // Remounts the QR upload field after "Remove", so it shows empty again.
+  const [customQrKey, setCustomQrKey] = useState(0);
 
   const isDirty = savedJson === null || savedJson !== JSON.stringify(values);
 
@@ -178,21 +202,45 @@ export function InvitationEditor({
   // the meeting payment QR. Payment is an uploaded image of the bank's own
   // UPI QR, so it's drawn as-is rather than generated.
   const qrUrl =
-    values.qrTarget === "REGISTRATION" ? source.checkinUrl : values.qrTarget === "PAYMENT" ? source.paymentQrImageUrl : source.locationUrl;
-  const qrIsImage = values.qrTarget === "PAYMENT";
+    values.qrTarget === "REGISTRATION"
+      ? source.checkinUrl
+      : values.qrTarget === "PAYMENT"
+        ? source.paymentQrImageUrl
+        : values.qrTarget === "CUSTOM"
+          ? values.customQrUrl || null
+          : source.locationUrl;
+  const qrIsImage = values.qrTarget === "PAYMENT" || values.qrTarget === "CUSTOM";
+  const qrIsCustom = values.qrTarget === "CUSTOM";
   useEffect(() => {
     if (!values.includeQr || !qrUrl) return;
     let cancelled = false;
-    (qrIsImage
-      ? loadPosterImage(qrUrl)
-      : QRCode.toDataURL(qrUrl, { margin: 0, width: 420, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } }).then(loadImage)
+    (qrIsCustom
+      ? toSquareQr(qrUrl)
+      : qrIsImage
+        ? loadPosterImage(qrUrl)
+        : QRCode.toDataURL(qrUrl, { margin: 0, width: 420, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } }).then(loadImage)
     )
-      .then((img) => !cancelled && setQr({ url: qrUrl, img }))
-      .catch(() => !cancelled && setLoadError(qrIsImage ? "Could not load the payment QR image." : "Could not generate the QR code."));
+      .then((img) => {
+        if (!cancelled) {
+          setQr({ url: qrUrl, img });
+          if (qrIsCustom) setLoadError(null);
+        }
+      })
+      .catch(
+        () =>
+          !cancelled &&
+          setLoadError(
+            qrIsCustom
+              ? "Couldn't load your uploaded QR image — upload it again, or pick another QR option."
+              : qrIsImage
+                ? "Could not load the payment QR image."
+                : "Could not generate the QR code.",
+          ),
+      );
     return () => {
       cancelled = true;
     };
-  }, [values.includeQr, qrUrl, qrIsImage]);
+  }, [values.includeQr, qrUrl, qrIsImage, qrIsCustom]);
   const qrImg = values.includeQr && qrUrl && qr?.url === qrUrl ? qr.img : null;
 
   // Single shared draw call — the preview pixels are exactly what Download exports.
@@ -217,7 +265,7 @@ export function InvitationEditor({
         feeNote: values.feeNote,
         isComplimentary: values.isComplimentary,
         includeQr: values.includeQr,
-        qrCaption: QR_CAPTION[values.qrTarget],
+        qrCaption: values.qrTarget === "CUSTOM" ? values.customQrCaption.trim() || "Scan the QR" : QR_CAPTION[values.qrTarget],
       },
       {
         guestPhotos: values.guests.filter((g) => g.name.trim()).map((g) => (g.photoUrl ? photoImgs[g.photoUrl] ?? null : null)),
@@ -474,6 +522,46 @@ export function InvitationEditor({
                 </label>
                 {!source.paymentQrImageUrl ? (
                   <p className="text-xs text-neutral-500">Payment QR unavailable — upload one under Website Content (payment QR code).</p>
+                ) : null}
+                <label className="flex items-center gap-2">
+                  <input type="radio" name="qrTarget" checked={values.qrTarget === "CUSTOM"} onChange={() => update("qrTarget", "CUSTOM")} />
+                  Upload my own QR image — for any QR you already have
+                </label>
+                {values.qrTarget === "CUSTOM" ? (
+                  <div className="ml-6 flex flex-col gap-3 rounded-md border border-neutral-200 p-3">
+                    <MediaUploadField
+                      key={customQrKey}
+                      label="QR image (PNG, JPG or WebP)"
+                      name="customQrUrl"
+                      kind="image"
+                      defaultValue={values.customQrUrl}
+                      onValueChange={(value) => update("customQrUrl", value)}
+                      helperText="Use the Upload button. A square image with a white border scans best; other shapes are centred, never stretched."
+                    />
+                    <Field label="Text under the QR">
+                      <input
+                        value={values.customQrCaption}
+                        onChange={(e) => update("customQrCaption", e.target.value)}
+                        maxLength={60}
+                        placeholder="Scan the QR"
+                        className={inputClass}
+                      />
+                    </Field>
+                    {values.customQrUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          update("customQrUrl", "");
+                          setCustomQrKey((k) => k + 1);
+                        }}
+                        className="self-start text-xs text-red-700 hover:underline"
+                      >
+                        Remove uploaded QR
+                      </button>
+                    ) : (
+                      <p className="text-xs text-amber-700">No QR uploaded yet — the poster shows no QR until you upload one.</p>
+                    )}
+                  </div>
                 ) : null}
               </div>
             ) : null}

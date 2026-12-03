@@ -3,6 +3,7 @@ import { istParts } from "@/lib/ist";
 import { formatMonthYear, parseMonthsCovered } from "@/lib/attendance/manage";
 import { istDateKey } from "@/lib/payments/dates";
 import { getNumberSetting } from "@/lib/settings";
+import { membersHiddenFromUnpaid } from "@/lib/medical-leave";
 import { addDaysKey, dueFrom, formatTerm, termFor, termsOverlapping, termYearAt } from "@/lib/payments/membership-term";
 
 /**
@@ -92,8 +93,11 @@ export async function getUnpaidRows(filters: UnpaidFilters, scopeChapterId?: str
   const dueDays = await getNumberSetting("membership.dueDaysBefore");
   if (months.length === 0) return [];
 
+  // Members on medical leave set to "don't show in the unpaid column" (while today falls in the leave).
+  const onLeave = await membersHiddenFromUnpaid();
+
   const members = await db.member.findMany({
-    where: { status: "ACTIVE", rosterEligible: true, ...(chapterId ? { chapterId } : {}) },
+    where: { status: "ACTIVE", rosterEligible: true, ...(onLeave.size ? { id: { notIn: [...onLeave] } } : {}), ...(chapterId ? { chapterId } : {}) },
     select: {
       id: true,
       name: true,

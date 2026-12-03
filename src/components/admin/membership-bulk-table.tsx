@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition } from "react";
 import { saveMembershipBulk, type BulkMembershipState } from "@/app/admin/(dashboard)/members/membership/actions";
 import { addDaysKey, termYearAt } from "@/lib/payments/membership-term";
 
@@ -22,7 +22,8 @@ function parseDate(raw: string): string | null {
 }
 
 export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; todayKey: string; dueDays: number }) {
-  const [state, formAction, pending] = useActionState(saveMembershipBulk, {} as BulkMembershipState);
+  const [state, setState] = useState<BulkMembershipState>({});
+  const [pending, startTransition] = useTransition();
   const [joined, setJoined] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((r) => [r.id, r.joinedKey])));
   const [paid, setPaid] = useState<Record<string, number[]>>(() => Object.fromEntries(rows.map((r) => [r.id, r.paid])));
   const [pasted, setPasted] = useState("");
@@ -38,6 +39,33 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
   };
   const maxYears = Math.max(1, ...rows.map((r) => years(r).length));
   const isPaid = (r: Row, y: number) => r.onSite.includes(y) || (paid[r.id] ?? []).includes(y);
+
+  /**
+   * Submit by hand instead of `<form action={fn}>`: React 19 resets the form's
+   * DOM after an action finishes, which un-ticked every box on screen even
+   * though the server had saved it — and the next Save then sent the emptied
+   * form and removed the ticks it had just stored. Here the screen is set from
+   * what the server says it saved, and nothing is reset behind our back.
+   */
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      let result: BulkMembershipState;
+      try {
+        result = await saveMembershipBulk(undefined, formData);
+      } catch {
+        setState({ error: "Couldn't save — check your connection and try again. Nothing was changed on this screen." });
+        return;
+      }
+      setState(result);
+      if (result.applied) {
+        const applied = result.applied;
+        setPaid((p) => ({ ...p, ...Object.fromEntries(Object.entries(applied).map(([id, a]) => [id, a.paid])) }));
+        setJoined((j) => ({ ...j, ...Object.fromEntries(Object.entries(applied).map(([id, a]) => [id, a.joined])) }));
+      }
+    });
+  }
 
   function toggle(r: Row, y: number, on: boolean) {
     setPaid((p) => {
@@ -82,7 +110,7 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <details className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-sm">
         <summary className="cursor-pointer text-sm font-medium text-neutral-800">Have the dates in a spreadsheet? Paste them here</summary>
         <p className="mt-2 text-xs text-neutral-500">
@@ -172,8 +200,21 @@ export function MembershipBulkTable({ rows, todayKey, dueDays }: { rows: Row[]; 
         </button>
         <p className="text-xs text-neutral-500">Year 1 = the first 12 months from the joining date, Year 2 the next, and so on.</p>
         {state?.error ? <p className="text-sm text-red-600">{state.error}</p> : null}
-        {state?.saved !== undefined && !pending && !state.error ? <p className="text-sm text-emerald-700">Saved — {state.saved} member(s) updated.</p> : null}
+        {state?.saved !== undefined && !pending && !state.error ? (
+          <p className="text-sm text-emerald-700">{state.saved === 0 ? "Saved — nothing had changed." : `Saved — ${state.saved} member(s) updated.`}</p>
+        ) : null}
       </div>
+      {state?.rejected?.length && !pending ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+          <p className="font-medium">Some ticks were not saved:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {state.rejected.slice(0, 8).map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+            {state.rejected.length > 8 ? <li>…and {state.rejected.length - 8} more.</li> : null}
+          </ul>
+        </div>
+      ) : null}
     </form>
   );
 }

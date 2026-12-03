@@ -5093,3 +5093,28 @@ Razorpay flows could not be tested (no keys). Admin/member screens not exercised
 9. **Delete / unmatch payments**: Delete button now also on the Payments queue and Accounts ledger; new "Undo approval" (back to Pending, reason + audit);
    readable errors; member-submitted payments deletable once REJECTED; Razorpay never. Activity log labels added.
 10. **Name flip**: `scripts/flip-initial-names.ts` (dry-run by default, `--apply` backs up + writes; slugs untouched). **Not run** — 35 members would change; review the list first.
+
+### 2026-12-04 — admin panel batch (9 items)
+
+Migration `20261204120000_medical_leave` (additive, new table `medical_leaves`; **not applied to the live DB** at time of writing).
+Typecheck + lint clean; smoke-tested in a browser against an isolated local DB (pages load, Medical Leave form renders, bulk-membership fix reproduced and verified by its author).
+
+- **Deactivate / Reactivate member**: typed confirmation dialog (`deactivate` / `reactivate`), also enforced server-side (`updateMemberStatus`).
+- **Manual password reset** for every member (member detail page): confirm → admin types a temporary password (min 4 chars, anything) → `mustChangePassword`
+  forces the member to choose a new one at next sign-in; sessions invalidated; unlimited. Replaces the old random reset. **Reset-all-members removed**
+  (`member-credentials`); "generate logins for members who have none" remains. Refuses to reset a login that also holds an admin role.
+- **Joining Dates & Paid Years**: root cause was React 19 resetting `<form action>` fields after the action ran, so the next Save wiped the tick
+  just stored. Both the bulk table and the single-member form now submit manually and re-sync from the server result; rejected ticks show a reason.
+- **Invitations**: "Upload my own QR image" (`qrTarget = CUSTOM:{…}` in the existing text column — no schema change).
+- **Delete meeting**: danger zone on the meeting page, typed `DELETE`, shows what goes with it (attendance, payments, visitor records, roster…),
+  voids invoices for deleted payments, audit-logged. Caveat: a deleted meeting can still show as a *projected* due date if it was the only meeting that
+  month and fell on the chapter's weekly pattern (`chapterMeetingDays` fallback).
+- **Medical Leave** (`/admin/medical-leave`, Member Performance workspace; `roster:manage`): chapter → member → from/to → optional certificate →
+  roster show/don't → unpaid show/don't (both required). Hidden-from-roster members are excluded from roster wizard, save, PDF and the meetings
+  Excel roster sheet; hidden-from-unpaid members from Unpaid Members (+ exports) and Annual Renewals while *today* is inside the leave.
+  Logic in `src/lib/medical-leave.ts`.
+- **Categories / Companies**: in-place Edit panels (category slug stays stable on rename).
+- **Application → PAID** now creates the Member and Company automatically (shared `src/lib/applications/convert.ts`, one transaction; company reused by
+  GST/name). Failure leaves the status unchanged. Caveat: the new member's first membership year is not auto-marked paid.
+- **Page wording**: removed the explanatory subtitle under headings on 53 admin pages, the member portal `PageHeader` (all pages), and the one-line hint on
+  the member login page. Data lines (chapter · category · company, meeting date…) and error/forbidden messages were kept.

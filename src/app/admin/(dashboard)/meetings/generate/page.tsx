@@ -19,12 +19,6 @@ export default async function GenerateMeetingsPage() {
         </Link>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Create {plan.label} Meetings</h1>
-        <p className="mt-1 max-w-3xl text-sm text-neutral-600">
-          Built from each active chapter&rsquo;s recurring schedule (set on the chapter&rsquo;s edit page). Public
-          holidays are not skipped. Chief Guest stays <strong>Not Assigned</strong>, the member reminder is
-          <strong> ON</strong>, and the venue defaults to the chapter&rsquo;s venue — every field can be changed per
-          meeting afterwards. Dates that already have a meeting for that chapter are skipped, never duplicated.
-        </p>
       </div>
 
       {plan.unconfigured.length > 0 ? (

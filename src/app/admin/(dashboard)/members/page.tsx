@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getChapterScope } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { CreateMemberForm } from "@/components/admin/create-member-form";
-import { updateMemberStatus } from "./actions";
+import { MemberStatusButton } from "@/components/admin/member-status-button";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { getRemarksForMembers } from "@/lib/remarks";
 import { ExportButton } from "@/components/admin/export-button";
@@ -65,11 +65,6 @@ export default async function MembersPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Members</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Only one ACTIVE member may hold a given category within a chapter (brief §15) — this
-            is enforced by a database constraint, not just this form, so it can&rsquo;t be
-            bypassed even by a direct API call.
-          </p>
         </div>
         <ExportButton dataset="members" params={{ chapterId, categoryId }} />
       </div>
@@ -165,16 +160,7 @@ export default async function MembersPage({
                     <Link href={`/admin/members/${member.id}`} className="text-sm text-neutral-500 hover:text-emerald-800">
                       Edit
                     </Link>
-                    <form
-                      action={async () => {
-                        "use server";
-                        await updateMemberStatus(member.id, member.status === "ACTIVE" ? "INACTIVE" : "ACTIVE");
-                      }}
-                    >
-                      <button type="submit" className="text-sm text-neutral-500 hover:text-emerald-800">
-                        {member.status === "ACTIVE" ? "Deactivate" : "Reactivate"}
-                      </button>
-                    </form>
+                    <MemberStatusButton memberId={member.id} memberName={member.name} status={member.status} />
                   </div>
                 </td>
               </tr>

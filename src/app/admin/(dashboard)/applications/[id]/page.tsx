@@ -182,7 +182,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-6">
             <h2 className="text-sm font-semibold text-neutral-900">Status</h2>
             <div className="mt-3">
-              <ApplicationStatusControl applicationId={application.id} status={application.status} />
+              <ApplicationStatusControl applicationId={application.id} status={application.status} converted={Boolean(application.convertedMemberId)} />
             </div>
           </div>
 
@@ -227,8 +227,8 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
             ) : (
               <>
                 <p className="mt-1 text-xs text-neutral-500">
-                  Only do this once payment is confirmed (brief §17 step 7) — this creates the
-                  real, public member profile.
+                  Marking the status PAID does this automatically. Use this button to add approval
+                  remarks while creating the member.
                 </p>
                 <ConvertApplicationForm applicationId={application.id} disabled={!application.chapterId} />
               </>

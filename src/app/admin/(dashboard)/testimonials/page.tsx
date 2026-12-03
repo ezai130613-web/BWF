@@ -33,10 +33,6 @@ export default async function TestimonialsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Testimonials</h1>
-          <p className="mt-1 max-w-xl text-sm text-neutral-600">
-            Public submissions require approval (brief §33) — nothing appears on the site until
-            approved here.
-          </p>
         </div>
         <ExportButton dataset="testimonials" />
       </div>

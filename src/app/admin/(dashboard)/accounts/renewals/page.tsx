@@ -34,11 +34,6 @@ export default async function AnnualRenewalsPage({ searchParams }: { searchParam
           <AdminPageIcon />
           Annual membership renewals
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Members whose annual fee is still to be paid. <strong>Overdue</strong> members have passed their due date (longest overdue first);{" "}
-          <strong>Due soon</strong> members are coming up, so you can follow up before the date. Click a name to log a follow-up remark.
-          Members whose payment is awaiting approval are hidden unless you switch the toggle on.
-        </p>
       </div>
 
       <form method="GET" className="flex flex-wrap items-end gap-3">

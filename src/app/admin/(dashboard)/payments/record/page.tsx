@@ -31,9 +31,6 @@ export default async function RecordPaymentPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Record Offline Payment
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          For members who paid by cash, bank transfer, UPI or cheque — meeting fee or annual membership. It is approved straight away.
-        </p>
       </div>
 
       <AttendancePaymentSwitch on={requirePayment} />

@@ -36,9 +36,6 @@ export default async function PendingItemsPage({
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Pending Points
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Everything still pending — as on date, expected date of completion and remarks. The date range filters on the date a point was raised.
-          </p>
         </div>
         <ReportDownloads report="pending-items" params={downloadParams} />
       </div>

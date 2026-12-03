@@ -40,6 +40,7 @@ import {
   UserCog,
   Settings,
   ShieldCheck,
+  HeartPulse,
   type LucideIcon,
 } from "lucide-react";
 
@@ -79,6 +80,7 @@ export const ADMIN_NAV_GROUPS: { title: string; items: AdminNavItem[] }[] = [
     items: [
       { href: "/admin/members", label: "Members", icon: Users, permission: "members:manage", workspace: "website" },
       { href: "/admin/members/membership", label: "Joining Dates & Paid Years", icon: CalendarRange, permission: "members:manage", workspace: "website" },
+      { href: "/admin/medical-leave", label: "Medical Leave", icon: HeartPulse, permission: "roster:manage", workspace: "performance" },
       { href: "/admin/applications", label: "Applications", icon: FileText, permission: "applications:manage", workspace: "website" },
       { href: "/admin/chapters", label: "Chapters", icon: Building2, permission: "chapters:manage", workspace: "website" },
       { href: "/admin/categories", label: "Categories", icon: Tags, permission: "categories:manage", workspace: "website" },

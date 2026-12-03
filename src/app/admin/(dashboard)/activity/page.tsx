@@ -35,7 +35,6 @@ export default async function ActivityLogPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Activity Log</h1>
-          <p className="mt-1 text-sm text-neutral-600">Most recent 100 entries.</p>
         </div>
         <ExportButton dataset="activity-log" />
       </div>

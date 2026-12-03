@@ -5,9 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
-import { computeActiveSlotKey, SLOT_TAKEN_ERROR } from "@/lib/members/slot";
-import { findMatchingCompany } from "@/lib/companies/match";
-import { slugify } from "@/lib/slugify";
+import { convertApplication, CONVERSION_REVALIDATE_PATHS } from "@/lib/applications/convert";
 import { notifyApplicationStatusChanged } from "@/lib/notifications";
 import { addAdminRemark } from "@/lib/remarks";
 import type { $Enums } from "@/generated/prisma/client";
@@ -17,17 +15,41 @@ function revalidateApplicationPaths(id: string) {
   revalidatePath(`/admin/applications/${id}`);
 }
 
-export async function updateApplicationStatus(applicationId: string, status: $Enums.ApplicationStatus) {
+export type StatusChangeResult = {
+  error?: string;
+  /** Set when marking PAID created (or found) the member. */
+  converted?: { memberId: string; memberName: string; companyName: string; created: boolean };
+};
+
+/**
+ * Changing the status. Marking an application PAID also creates the member and
+ * company from everything the applicant submitted (convertApplication) — in one
+ * transaction with the status change, so if the conversion can't happen (no
+ * chapter assigned, category slot taken, member email already in use) the
+ * status stays as it was and the admin gets the reason. Marking PAID again on
+ * an application that already has its member just keeps it PAID.
+ */
+export async function updateApplicationStatus(applicationId: string, status: $Enums.ApplicationStatus): Promise<StatusChangeResult> {
   const session = await requirePermission("applications:manage");
 
-  const application = await db.membershipApplication.update({ where: { id: applicationId }, data: { status } });
+  let converted: StatusChangeResult["converted"];
+  if (status === "PAID") {
+    const result = await convertApplication({ applicationId, userId: session.user.id, checkDuplicateEmail: true });
+    if (!result.ok) return { error: result.error };
+    converted = { memberId: result.memberId, memberName: result.memberName, companyName: result.companyName, created: !result.alreadyConverted };
+    // convertApplication already set PAID when it created the member; make sure an already-converted one is PAID too.
+    if (result.alreadyConverted) await db.membershipApplication.update({ where: { id: applicationId }, data: { status: "PAID" } });
+  } else {
+    await db.membershipApplication.update({ where: { id: applicationId }, data: { status } });
+  }
+  const application = await db.membershipApplication.findUniqueOrThrow({ where: { id: applicationId } });
 
   await logActivity({
     userId: session.user.id,
     action: "application.status_changed",
     entity: "MembershipApplication",
     entityId: applicationId,
-    metadata: { status },
+    metadata: { status, ...(converted?.created ? { memberId: converted.memberId } : {}) },
   });
 
   // Backlog #35 — the status change above is already committed; a failed
@@ -44,6 +66,11 @@ export async function updateApplicationStatus(applicationId: string, status: $En
   }
 
   revalidateApplicationPaths(applicationId);
+  if (converted?.created) {
+    for (const path of CONVERSION_REVALIDATE_PATHS) revalidatePath(path);
+    revalidatePath("/chapters/[slug]", "page");
+  }
+  return { converted };
 }
 
 const notesSchema = z.object({ applicationId: z.string(), notes: z.string().optional() });
@@ -133,11 +160,12 @@ export async function addApplicationRemark(_prevState: { error?: string; success
 const convertSchema = z.object({ applicationId: z.string(), remarks: z.string().max(2000, "Keep remarks under 2000 characters.").optional() });
 
 /**
- * Brief §17 step 7 — the only way a Member ever gets created from an
- * application. Never automatic on approval/payment; always this explicit
- * admin action. Auto-creates (or reuses, fuzzy-matched by name via
- * findMatchingCompany — backlog #12) the applicant's Company since it
- * doesn't exist as a real record yet at application time.
+ * Brief §17 step 7 — creates the Member (and its Company) from an application.
+ * As of 2026-12-04 this also happens automatically when the status is set to
+ * PAID (updateApplicationStatus); this explicit button remains for adding
+ * approval remarks and as a manual fallback. The shared logic lives in
+ * src/lib/applications/convert.ts — company matched by GST, then by name
+ * (backlog #12), blanks filled, never overwritten.
  *
  * Returns `{error}` instead of throwing (backlog #11) — a raw throw from a
  * plain `<form action={fn.bind(null, id)}>` has no error-state channel back
@@ -153,115 +181,14 @@ export async function convertApplicationToMember(_prevState: { error?: string } 
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
   const { applicationId } = parsed.data;
 
-  const application = await db.membershipApplication.findUniqueOrThrow({ where: { id: applicationId } });
+  const existing = await db.membershipApplication.findUnique({ where: { id: applicationId }, select: { convertedMemberId: true } });
+  if (existing?.convertedMemberId) return { error: "This application has already been converted." };
 
-  if (!application.chapterId) {
-    return { error: "Assign a chapter before converting this application to a member." };
-  }
-  if (application.convertedMemberId) {
-    return { error: "This application has already been converted." };
-  }
-
-  // 2026-10-19 — the application now carries the company's GST, website,
-  // logo and description. A GST already on file identifies the company more
-  // reliably than its name; otherwise fall back to the name match. An
-  // existing company only has blanks filled in, never overwritten.
-  const companyDetails = {
-    gstNumber: application.gstNumber,
-    website: application.website,
-    logoUrl: application.companyLogoUrl,
-    description: application.companyInfo,
-  };
-  const gstOwner = application.gstNumber
-    ? await db.company.findUnique({ where: { gstNumber: application.gstNumber } })
-    : null;
-  const matched = gstOwner ?? (await findMatchingCompany(application.companyName));
-  let company: { id: string };
-  if (matched) {
-    const existing = await db.company.findUniqueOrThrow({ where: { id: matched.id } });
-    // Safe for gstNumber too: if any company held it, gstOwner would be this one.
-    const blanks = Object.fromEntries(
-      Object.entries(companyDetails).filter(([key, value]) => value && !existing[key as keyof typeof companyDetails]),
-    );
-    company = Object.keys(blanks).length > 0 ? await db.company.update({ where: { id: existing.id }, data: blanks }) : existing;
-  } else {
-    company = await db.company.create({ data: { name: application.companyName, ...companyDetails } });
-  }
-
-  const baseSlug = slugify(application.name) || "member";
-  let slug = baseSlug;
-  let suffix = 2;
-  while (await db.member.findUnique({ where: { slug } })) {
-    slug = `${baseSlug}-${suffix}`;
-    suffix += 1;
-  }
-
-  try {
-    const member = await db.member.create({
-      data: {
-        slug,
-        name: application.name,
-        designation: application.designation,
-        email: application.email,
-        phone: application.phone,
-        whatsapp: application.whatsapp ?? application.phone,
-        address: application.address,
-        bio: application.bio,
-        services: application.services,
-        areasServed: application.areasServed,
-        yearsInBusiness: application.yearsInBusiness,
-        website: application.website,
-        youtubeUrl: application.youtubeUrl,
-        linkedinUrl: application.linkedinUrl,
-        instagramUrl: application.instagramUrl,
-        facebookUrl: application.facebookUrl,
-        photoUrl: application.photoUrl,
-        companyId: company.id,
-        chapterId: application.chapterId,
-        categoryId: application.categoryId,
-        activeSlotKey: computeActiveSlotKey("ACTIVE", application.chapterId, application.categoryId),
-      },
-    });
-
-    await db.membershipApplication.update({
-      where: { id: applicationId },
-      data: { convertedMemberId: member.id, status: "PAID" },
-    });
-
-    // Approval remarks recorded on the application now follow the member.
-    await db.adminRemark.updateMany({ where: { applicationId, memberId: null }, data: { memberId: member.id } });
-    await addAdminRemark({
-      userId: session.user.id,
-      context: "MEMBERSHIP_APPROVAL",
-      body: parsed.data.remarks,
-      applicationId,
-      memberId: member.id,
-    });
-
-    await logActivity({
-      userId: session.user.id,
-      action: "application.converted_to_member",
-      entity: "MembershipApplication",
-      entityId: applicationId,
-      metadata: { memberId: member.id },
-    });
-  } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      error.code === "P2002" &&
-      JSON.stringify((error as { meta?: unknown }).meta).includes("activeSlotKey")
-    ) {
-      return { error: SLOT_TAKEN_ERROR };
-    }
-    throw error;
-  }
+  const result = await convertApplication({ applicationId, userId: session.user.id, remarks: parsed.data.remarks });
+  if (!result.ok) return { error: result.error };
 
   revalidateApplicationPaths(applicationId);
-  revalidatePath("/admin/members");
+  for (const path of CONVERSION_REVALIDATE_PATHS) revalidatePath(path);
   revalidatePath("/chapters/[slug]", "page");
-  revalidatePath("/members");
-  revalidatePath("/");
   return { error: undefined };
 }

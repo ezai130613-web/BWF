@@ -50,10 +50,6 @@ export default async function VisitorProfilesPage({
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
               <AdminPageIcon />Visitors Attendance — Visitor-wise View</h1>
-            <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-              Search a visitor by name or phone to see their full history across chapters and
-              meetings.
-            </p>
           </div>
           <ExportButton dataset="visitor-profiles" />
         </div>

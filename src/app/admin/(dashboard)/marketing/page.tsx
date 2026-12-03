@@ -34,9 +34,6 @@ export default async function MarketingDashboardPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Marketing</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Upload a video once, schedule it across Instagram, Facebook, YouTube, and Pinterest, and track what&rsquo;s published.
-        </p>
       </div>
 
       {connectedCount === 0 ? (

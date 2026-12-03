@@ -51,10 +51,6 @@ export default async function PaymentLinksPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Payment Links</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Send members a direct link to pay. Members pay only here (website or app) — meeting check-in no longer takes payments. The link opens the Payments
-            page in their member login; submissions arrive in Payments as Pending Approval like any other.
-          </p>
         </div>
         <Link href="/admin/payments" className="text-sm text-neutral-600 underline hover:text-emerald-800">
           ← Payments

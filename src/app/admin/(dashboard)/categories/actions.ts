@@ -104,3 +104,69 @@ export async function toggleShowOnApplyForm(categoryId: string) {
   revalidatePath("/admin/categories");
   revalidatePath("/apply");
 }
+
+const updateSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(200),
+  description: z.string().trim().max(2000).optional(),
+});
+
+/**
+ * 2026-12-04 — edit a category in place (name, description and the three
+ * switches). The slug is deliberately NOT changed when the name changes: the
+ * public "<category>-in-<location>" pages and existing links are built from
+ * it, so renaming a category must never move or break a public URL.
+ */
+export async function updateCategory(categoryId: string, _prevState: { error?: string; ok?: boolean } | undefined, formData: FormData) {
+  const session = await requirePermission("categories:manage");
+
+  const parsed = updateSchema.safeParse({
+    name: formData.get("name"),
+    description: formData.get("description") || undefined,
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+
+  const current = await db.category.findUnique({ where: { id: categoryId } });
+  if (!current) return { error: "Category not found (it may have been removed)." };
+
+  // Same duplicate rule as create: no two categories with the same name (ignoring case / spacing).
+  const wanted = parsed.data.name.toLowerCase().replace(/\s+/g, " ");
+  const others = await db.category.findMany({ where: { id: { not: categoryId } }, select: { name: true } });
+  const clash = others.find((c) => c.name.toLowerCase().replace(/\s+/g, " ").trim() === wanted);
+  if (clash) return { error: `A category named “${clash.name}” already exists.` };
+
+  const isActive = formData.get("isActive") === "on";
+  const showOnApplyForm = formData.get("showOnApplyForm") === "on";
+  const showInOpenCategories = formData.get("showInOpenCategories") === "on";
+
+  const updated = await db.category.update({
+    where: { id: categoryId },
+    data: {
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      isActive,
+      showOnApplyForm,
+      showInOpenCategories,
+    },
+  });
+
+  await logActivity({
+    userId: session.user.id,
+    action: "category.updated",
+    entity: "Category",
+    entityId: categoryId,
+    metadata: {
+      before: { name: current.name, isActive: current.isActive, showOnApplyForm: current.showOnApplyForm, showInOpenCategories: current.showInOpenCategories },
+      after: { name: updated.name, isActive, showOnApplyForm, showInOpenCategories },
+    },
+  });
+
+  revalidatePath("/admin/categories");
+  revalidatePath("/admin/members");
+  revalidatePath("/");
+  revalidatePath("/apply");
+  revalidatePath("/members");
+  revalidatePath("/members/[slug]", "page");
+  revalidatePath("/chapters/[slug]", "page");
+  revalidatePath("/[slug]", "page");
+  return { ok: true };
+}

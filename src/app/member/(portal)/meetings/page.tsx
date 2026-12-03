@@ -25,7 +25,7 @@ export default async function MemberMeetingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader icon={CalendarDays} title="Meetings" description="Your chapter's upcoming meetings. Times are IST." />
+      <PageHeader icon={CalendarDays} title="Meetings" />
 
       {upcoming.length === 0 ? (
         <Card>

@@ -84,6 +84,7 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
 
       <MemberPortalAccess
         memberId={member.id}
+        memberName={member.name}
         memberStatus={member.status}
         linkedUser={member.user ? { email: member.user.email, username: member.user.username, status: member.user.status, mustChangePassword: member.user.mustChangePassword } : null}
       />

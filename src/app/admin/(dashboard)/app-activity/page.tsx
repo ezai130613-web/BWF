@@ -335,10 +335,6 @@ export default async function AppActivityPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />BWF App Activity</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Chapter-wide visibility into what members are logging in the BWF App — read-only, since
-            these are private records between members, not content that needs admin approval.
-          </p>
         </div>
         <ExportButton dataset="app-activity" />
       </div>

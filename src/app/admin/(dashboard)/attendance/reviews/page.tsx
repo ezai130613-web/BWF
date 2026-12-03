@@ -3,7 +3,6 @@ import { getChapterScope } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { formatIst, formatIstDateTime } from "@/lib/ist";
 import { getAbsenceTrackingFrom, getMeetingsAwaitingManualClose, REVIEW_STREAK, WARNING_STREAK } from "@/lib/attendance/absences";
-import { isWhatsAppEnabled } from "@/lib/whatsapp";
 import { AbsenceReviewActions } from "@/components/admin/absence-review-actions";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import type { Prisma } from "@/generated/prisma/client";
@@ -70,12 +69,6 @@ export default async function AbsenceReviewsPage({ searchParams }: { searchParam
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Absence Reviews</h1>
-          <p className="mt-1 max-w-3xl text-sm text-neutral-600">
-            Members who don&rsquo;t check in with the meeting QR code are marked Absent once the meeting is over.{" "}
-            {WARNING_STREAK} absences in a row send the member an automatic warning by email
-            {isWhatsAppEnabled() ? " and WhatsApp" : " (WhatsApp too, once it's configured)"}. {REVIEW_STREAK} in a row bring
-            them here for a decision.
-          </p>
           <p className="mt-2 text-xs text-neutral-500">
             {trackingFrom
               ? `Counting meetings from ${formatIstDateTime(trackingFrom)} IST.`

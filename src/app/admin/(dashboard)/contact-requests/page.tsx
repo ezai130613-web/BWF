@@ -49,15 +49,12 @@ export default async function ContactRequestsPage({
       : {}),
   };
 
-  const [requests, total] = await Promise.all([
-    db.vendorContactRequest.findMany({
-      where,
-      include: { member: { include: { chapter: true, category: true } } },
-      orderBy: { createdAt: "desc" },
-      take: PAGE_LIMIT,
-    }),
-    db.vendorContactRequest.count({ where }),
-  ]);
+  const requests = await db.vendorContactRequest.findMany({
+    where,
+    include: { member: { include: { chapter: true, category: true } } },
+    orderBy: { createdAt: "desc" },
+    take: PAGE_LIMIT,
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -65,10 +62,6 @@ export default async function ContactRequestsPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Vendor Contact Requests</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            People who asked to see a member&rsquo;s phone, WhatsApp and email from their public
-            profile. {total} request{total === 1 ? "" : "s"} match these filters.
-          </p>
         </div>
         <ExportButton dataset="contact-requests" params={{ chapterId, q, from, to }} />
       </div>

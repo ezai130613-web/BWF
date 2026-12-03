@@ -63,10 +63,6 @@ export default async function AccountsPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />All Payments</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Complete payment history across all chapters — member membership fees and visitor
-            meeting fees in one list. Pending submissions are never counted as received.
-          </p>
         </div>
         <ExportButton dataset="accounts" params={filters} />
       </div>

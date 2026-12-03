@@ -31,15 +31,6 @@ export default async function RosterPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Roster Sheets</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Manage a chapter meeting&rsquo;s full roster on this page — members, scores and
-            automatic ranking, open categories, and the Notes column — then save and download the
-            printable PDF. Coordinators are managed on each chapter&rsquo;s own page, at{" "}
-            <Link href="/admin/chapters" className="text-neutral-900 underline">
-              Chapters
-            </Link>
-            .
-          </p>
         </div>
         <ExportButton dataset="roster" params={{ chapterId }} />
       </div>

@@ -27,7 +27,6 @@ export default async function MemberConclavesPage() {
       <PageHeader
         icon={UsersRound}
         title="Conclaves"
-        description="Three or more BWF members meeting together outside the regular chapter meeting."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

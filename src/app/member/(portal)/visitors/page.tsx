@@ -14,7 +14,6 @@ export default async function MemberVisitorsPage() {
       <PageHeader
         icon={UserPlus}
         title="Visitors"
-        description="Prospective members you've invited — someone who could become a BWF member."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

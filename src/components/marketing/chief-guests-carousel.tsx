@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { PhotoSlot } from "@/components/ui/photo-slot";
 
 type Guest = {
   id: string;
@@ -38,35 +38,7 @@ export function ChiefGuestsCarousel({ guests }: { guests: Guest[] }) {
         className="flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth pb-4"
       >
         {guests.map((guest) => (
-          <div
-            key={guest.id}
-            className="w-[85vw] flex-shrink-0 snap-start overflow-hidden rounded-sm border border-emerald-700 bg-emerald-900 sm:w-[45vw] lg:w-[calc((100%-3rem)/3)]"
-          >
-            <PhotoSlot
-              src={guest.photoUrl}
-              alt={guest.name}
-              brief={`${guest.name} — Chief Guest portrait`}
-              className="aspect-[4/5]"
-            />
-            <div className="p-5">
-              <p className="font-display text-lg text-ivory-100">{guest.name}</p>
-              {guest.designation ? <p className="mt-1 text-sm text-gold-400">{guest.designation}</p> : null}
-              <p className="text-sm text-slate-400">{guest.company}</p>
-              {guest.referrer ? (
-                <p className="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-full border border-gold-500/40 px-3 py-1 text-xs text-gold-300">
-                  <span className="text-slate-400">Referred by</span>
-                  {guest.referrer.href ? (
-                    <Link href={guest.referrer.href} className="font-medium hover:text-gold-400 hover:underline">
-                      {guest.referrer.name}
-                    </Link>
-                  ) : (
-                    <span className="font-medium">{guest.referrer.name}</span>
-                  )}
-                  <span className="text-slate-400">· {guest.referrer.company}</span>
-                </p>
-              ) : null}
-            </div>
-          </div>
+          <GuestCard key={guest.id} guest={guest} />
         ))}
       </div>
 
@@ -94,6 +66,57 @@ export function ChiefGuestsCarousel({ guests }: { guests: Guest[] }) {
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * One card. The photo goes through Next's same-origin image route (/_next/image)
+ * rather than straight to the storage host: some office/ISP networks block or
+ * throttle the storage host's public address (r2.dev), which left an empty box.
+ * No photo — or a photo that fails to load — shows a plain card (no empty
+ * placeholder block).
+ */
+function GuestCard({ guest }: { guest: Guest }) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const showPhoto = Boolean(guest.photoUrl) && !photoFailed;
+
+  return (
+    <div className="w-[85vw] flex-shrink-0 snap-start overflow-hidden rounded-sm border border-emerald-700 bg-emerald-900 sm:w-[45vw] lg:w-[calc((100%-3rem)/3)]">
+      {showPhoto ? (
+        <div className="relative aspect-[4/5] overflow-hidden bg-emerald-900">
+          <Image
+            src={guest.photoUrl!}
+            alt={guest.name}
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 45vw, 85vw"
+            style={{ objectFit: "cover", objectPosition: "center top" }}
+            onError={() => setPhotoFailed(true)}
+            // An image can fail before React attaches onError (server-rendered page) — catch that too.
+            ref={(img) => {
+              if (img && img.complete && img.naturalWidth === 0) setPhotoFailed(true);
+            }}
+          />
+        </div>
+      ) : null}
+      <div className="p-5">
+        <p className="font-display text-lg text-ivory-100">{guest.name}</p>
+        {guest.designation ? <p className="mt-1 text-sm text-gold-400">{guest.designation}</p> : null}
+        <p className="text-sm text-slate-400">{guest.company}</p>
+        {guest.referrer ? (
+          <p className="mt-3 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-full border border-gold-500/40 px-3 py-1 text-xs text-gold-300">
+            <span className="text-slate-400">Referred by</span>
+            {guest.referrer.href ? (
+              <Link href={guest.referrer.href} className="font-medium hover:text-gold-400 hover:underline">
+                {guest.referrer.name}
+              </Link>
+            ) : (
+              <span className="font-medium">{guest.referrer.name}</span>
+            )}
+            <span className="text-slate-400">· {guest.referrer.company}</span>
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

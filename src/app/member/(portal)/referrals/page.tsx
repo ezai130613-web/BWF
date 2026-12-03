@@ -33,7 +33,6 @@ export default async function MemberReferralsPage() {
       <PageHeader
         icon={Handshake}
         title="Referrals"
-        description="A genuine business opportunity you pass to a fellow BWF member — Outside (from your own network) or Self/Inside (you bought from them yourself)."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

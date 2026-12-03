@@ -64,7 +64,6 @@ export default async function MemberSearchPage({ searchParams }: { searchParams:
       <PageHeader
         icon={MapPin}
         title="Find Members Nearby"
-        description="In an area with time to spare? Pick the place and see every BWF member within 5 km — nearest first — so you can drop in and meet."
       />
 
       <Card>

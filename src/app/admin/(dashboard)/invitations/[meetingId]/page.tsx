@@ -9,6 +9,7 @@ import { SITE_URL } from "@/lib/site";
 import { MAX_INVITATION_GUESTS, type InvitationGuest } from "@/lib/invitations/poster";
 import { InvitationEditor } from "./invitation-editor";
 import type { InvitationFormValues, InvitationSourceData, QrTarget } from "./types";
+import { decodeQrTarget } from "./qr-target";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 
 // The reference invitation's typography: a geometric sans throughout plus a
@@ -69,6 +70,7 @@ function parseGuests(value: unknown): InvitationGuest[] {
 
 /** A saved target whose link/image no longer exists falls back to the venue location. */
 function initialQrTarget(saved: QrTarget | undefined, source: InvitationSourceData): QrTarget {
+  if (saved === "CUSTOM") return "CUSTOM"; // only passed when this meeting's own invitation has an uploaded QR
   if (saved === "REGISTRATION" && source.checkinUrl) return "REGISTRATION";
   if (saved === "PAYMENT" && source.paymentQrImageUrl) return "PAYMENT";
   return "LOCATION";
@@ -140,6 +142,7 @@ export default async function InvitationEditPage({ params }: { params: Promise<{
     ? [{ name: invitation.guestName, designation: invitation.guestDesignation ?? "", organisation: invitation.guestOrganisation ?? "", organisationNote: "", photoUrl: invitation.guestPhotoUrl ?? "" }]
     : [];
   const style = invitation ?? previous;
+  const styleQr = decodeQrTarget(style?.qrTarget);
 
   const initialValues: InvitationFormValues = {
     eyebrow: invitation?.headingLine1 ?? eyebrowDefault,
@@ -157,7 +160,11 @@ export default async function InvitationEditPage({ params }: { params: Promise<{
     feeNote: style?.feeNote ?? "+ GST 18% only (Including Breakfast)",
     isComplimentary: invitation?.isComplimentary ?? false,
     includeQr: invitation?.includeQr ?? true,
-    qrTarget: initialQrTarget(style?.qrTarget as QrTarget | undefined, source),
+    // An uploaded QR belongs to one meeting: take it only from THIS meeting's invitation,
+    // never from the "previous invitation" whose house style is carried forward.
+    qrTarget: initialQrTarget(styleQr.target === "CUSTOM" && !invitation ? "LOCATION" : styleQr.target, source),
+    customQrUrl: invitation && styleQr.target === "CUSTOM" ? styleQr.customUrl : "",
+    customQrCaption: invitation && styleQr.target === "CUSTOM" ? styleQr.customCaption : "Scan the QR",
     backgroundPhotoUrl: style?.backgroundPhotoUrl ?? "",
   };
 

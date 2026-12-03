@@ -16,7 +16,7 @@ export default async function SocialsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader icon={PartyPopper} title="Socials" description="Celebrate your fellow BWF members — birthdays today and coming up." />
+      <PageHeader icon={PartyPopper} title="Socials" />
 
       {!member.birthDay ? (
         <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">

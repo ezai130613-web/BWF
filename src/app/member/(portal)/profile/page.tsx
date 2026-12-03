@@ -18,7 +18,6 @@ export default async function MemberProfilePage() {
       <PageHeader
         icon={UserRound}
         title="My Profile"
-        description="Edits here don't go live immediately — BWF reviews every change before it becomes public."
       />
 
       <BirthdayForm day={member.birthDay} month={member.birthMonth} year={member.birthYear} />

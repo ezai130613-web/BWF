@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { istDateKey } from "@/lib/payments/dates";
 import { getNumberSetting } from "@/lib/settings";
+import { membersHiddenFromUnpaid } from "@/lib/medical-leave";
 import { addDaysKey, dueFrom, formatTerm, termFor, termYearAt } from "@/lib/payments/membership-term";
 
 /**
@@ -70,9 +71,11 @@ export async function getRenewalRows(filters: RenewalFilters, scopeChapterId?: s
   const today = istDateKey(new Date());
   const dueDays = await getNumberSetting("membership.dueDaysBefore");
   const horizon = addMonthsKey(today, filters.months);
+  // Same rule as the Unpaid Members report: medical leave set to "don't show in the unpaid column".
+  const onLeave = await membersHiddenFromUnpaid();
 
   const members = await db.member.findMany({
-    where: { status: "ACTIVE", rosterEligible: true, ...(chapterId ? { chapterId } : {}) },
+    where: { status: "ACTIVE", rosterEligible: true, ...(onLeave.size ? { id: { notIn: [...onLeave] } } : {}), ...(chapterId ? { chapterId } : {}) },
     select: {
       id: true,
       name: true,

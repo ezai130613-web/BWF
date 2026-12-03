@@ -7,6 +7,8 @@ import { getChapterScope, requireAdminSession, requireChapterAccess } from "@/li
 import { logActivity } from "@/lib/audit";
 import { nextMonthOf, planMonthMeetings } from "@/lib/meetings/generate";
 import { istDayRange, parseIstDateTimeLocal } from "@/lib/ist";
+import { redirect } from "next/navigation";
+import { meetingDeletionSummary } from "./deletion";
 
 const optionalText = () => z.string().optional().transform((v) => v || undefined);
 
@@ -118,6 +120,101 @@ export async function updateMeeting(_prevState: { error?: string } | undefined, 
   revalidatePath("/admin/calendar");
   revalidatePath("/chapters/[slug]", "page");
   return { error: undefined };
+}
+
+/**
+ * Delete a meeting (2026-12-04) — for sample/test meetings that leak into Accounts.
+ * Same permission + chapter scope as editing. The admin must type DELETE; permission,
+ * scope and the confirmation are all re-checked here, never trusted from the browser.
+ * Attendance, member payments, visitor check-ins/payments, roster, invitation,
+ * reminder logs and absence warnings go with it (FK cascade); online-registered
+ * visitors and feedback are kept, just unlinked. Invoices already issued for its
+ * payments are VOIDED (the number stays on record) rather than orphaned.
+ */
+export async function deleteMeeting(meetingId: string, confirmation: string): Promise<{ error: string }> {
+  const meeting = await db.meeting.findUnique({ where: { id: meetingId }, include: { chapter: { select: { name: true } } } });
+  if (!meeting) return { error: "This meeting no longer exists (it may already have been deleted)." };
+  await requireChapterAccess(meeting.chapterId, "meetings:manage");
+  const session = await requireAdminSession();
+
+  if (confirmation.trim() !== "DELETE") return { error: "Type DELETE (in capitals) to confirm." };
+
+  const summary = await meetingDeletionSummary(meetingId);
+  const payments = await db.payment.findMany({
+    where: { meetingId },
+    select: { id: true, type: true, status: true, method: true, amountPaidInr: true, member: { select: { name: true } }, invoice: { select: { number: true } } },
+  });
+  const now = new Date();
+  const reason = `Meeting "${meeting.title}" was deleted`;
+
+  try {
+    await db.$transaction([
+      // Invoices keep their number: void them (payment FK would otherwise just go null, leaving a live-looking invoice).
+      ...payments
+        .filter((p) => p.invoice)
+        .map((p) =>
+          db.invoice.update({
+            where: { paymentId: p.id },
+            data: {
+              voidedAt: now,
+              voidReason: reason,
+              voidedByUserId: session.user.id,
+              voidSnapshot: { member: p.member.name, type: p.type, method: p.method, amountInr: p.amountPaidInr.toString(), meeting: meeting.title },
+            },
+          }),
+        ),
+      db.meeting.delete({ where: { id: meetingId } }),
+    ]);
+  } catch (err) {
+    console.error("deleteMeeting failed", err);
+    return { error: "Couldn't delete the meeting — nothing was changed. Please try again." };
+  }
+
+  await logActivity({
+    userId: session.user.id,
+    action: "meeting.deleted",
+    entity: "Meeting",
+    entityId: meetingId,
+    metadata: {
+      title: meeting.title,
+      chapter: meeting.chapter.name,
+      chapterId: meeting.chapterId,
+      startsAt: meeting.startsAt.toISOString(),
+      status: meeting.status,
+      removed: summary,
+      payments: payments.slice(0, 100).map((p) => ({
+        member: p.member.name,
+        type: p.type,
+        status: p.status,
+        method: p.method,
+        amountInr: p.amountPaidInr.toString(),
+        invoice: p.invoice?.number ?? null,
+      })),
+    },
+  });
+
+  for (const path of [
+    "/admin/meetings",
+    "/admin/payments",
+    "/admin/payments/members",
+    "/admin/accounts",
+    "/admin/accounts/unpaid",
+    "/admin/attendance",
+    "/admin/visitors-attendance",
+    "/admin/visitors-payment",
+    "/admin/visitors",
+    "/admin/calendar",
+    "/admin/roster",
+    "/admin/invitations",
+    "/member/meetings",
+    "/member/payments",
+    "/chapters",
+    "/",
+  ]) {
+    revalidatePath(path);
+  }
+  revalidatePath("/chapters/[slug]", "page");
+  redirect(`/admin/meetings?deleted=${encodeURIComponent(meeting.title)}`);
 }
 
 export type GeneratedMeetingResult = {

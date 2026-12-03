@@ -3,6 +3,7 @@ import { requireChapterAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import { getContent } from "@/lib/content";
+import { membersHiddenFromRoster } from "@/lib/medical-leave";
 import { generateRosterPdf, type RosterAssignmentRow, type RosterMemberRow } from "@/lib/roster/generate";
 
 /**
@@ -61,6 +62,9 @@ export async function GET(request: Request) {
     );
   }
 
+  // Medical leave set to "don't show in the roster sheet" on this meeting's date — also covers a roster saved before the leave was added.
+  const onLeave = await membersHiddenFromRoster(meeting.startsAt);
+
   const [leadership, roleAssignments, feeContent] = await Promise.all([
     db.chapterLeadership.findMany({ where: { chapterId: meeting.chapterId }, include: { member: true, role: true } }),
     db.rosterAssignment.findMany({
@@ -71,7 +75,7 @@ export async function GET(request: Request) {
     getContent(["roster.visitorFeedbackQrUrl", "roster.whatsInItForYou"]),
   ]);
 
-  const memberRows: RosterMemberRow[] = roster.scores.map((s) => ({
+  const memberRows: RosterMemberRow[] = roster.scores.filter((s) => !onLeave.has(s.memberId)).map((s) => ({
     name: clean(s.member.name),
     phone: formatPhone(s.member.phone),
     email: clean(s.member.email),
@@ -81,7 +85,7 @@ export async function GET(request: Request) {
     category: clean(s.member.category.name),
   }));
 
-  const roleAssignmentRows: RosterAssignmentRow[] = roleAssignments.map((a) => ({
+  const roleAssignmentRows: RosterAssignmentRow[] = roleAssignments.filter((a) => !onLeave.has(a.memberId)).map((a) => ({
     group: a.group,
     roleLabel: a.role.label,
     memberName: clean(a.member.name),
@@ -94,7 +98,7 @@ export async function GET(request: Request) {
 
   const pdf = await generateRosterPdf({
     chapterName: meeting.chapter.name,
-    leadership: leadership.map((l) => ({ roleKey: l.role.key, roleLabel: l.role.label, memberName: clean(l.member.name), photoUrl: l.member.photoUrl })),
+    leadership: leadership.filter((l) => !onLeave.has(l.memberId)).map((l) => ({ roleKey: l.role.key, roleLabel: l.role.label, memberName: clean(l.member.name), photoUrl: l.member.photoUrl })),
     roleAssignments: roleAssignmentRows,
     members: memberRows,
     chiefGuests: roster.chiefGuests.map((g) => ({ name: clean(g.name), photoUrl: g.photoUrl, company: clean(g.company), designation: clean(g.designation) })),

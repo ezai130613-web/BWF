@@ -26,7 +26,6 @@ export default async function SettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Settings</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">Super Admin only.</p>
         {!isEmailProviderConfigured() ? (
           <p className="mt-3 max-w-2xl rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             No email provider is configured in this environment — emails are written to the server log instead of

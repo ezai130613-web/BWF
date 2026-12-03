@@ -28,9 +28,6 @@ export default async function UsersPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Users</h1>
-          <p className="mt-1 text-sm text-neutral-600">
-            Admin accounts only — member portal logins are managed from each member&apos;s profile.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ExportButton dataset="users" />

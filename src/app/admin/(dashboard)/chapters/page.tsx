@@ -25,10 +25,6 @@ export default async function ChaptersPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Chapters</h1>
-          <p className="mt-1 max-w-xl text-sm text-neutral-600">
-            Draft chapters exist internally without appearing on the public site (brief §16) —
-            publish by setting status to Active on the chapter&rsquo;s own page.
-          </p>
         </div>
         <ExportButton dataset="chapters" />
       </div>

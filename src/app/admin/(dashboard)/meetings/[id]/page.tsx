@@ -7,6 +7,8 @@ import { formatIstDateTime } from "@/lib/ist";
 import { getReminderRecipients, getWhatsAppReminderRecipients, reminderScheduledFor } from "@/lib/meetings/reminders";
 import { isWhatsAppEnabled } from "@/lib/whatsapp";
 import { AdminPageIcon } from "@/components/admin/page-icon";
+import { DeleteMeetingSection } from "@/components/admin/delete-meeting-section";
+import { meetingDeletionSummary } from "../deletion";
 
 export default async function MeetingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -42,6 +44,7 @@ export default async function MeetingDetailPage({ params }: { params: Promise<{ 
     db.member.count({ where: { chapterId: meeting.chapterId, status: "ACTIVE" } }),
   ]);
   const now = new Date();
+  const deletionSummary = await meetingDeletionSummary(id);
 
   return (
     <div className="flex flex-col gap-8">
@@ -166,6 +169,8 @@ export default async function MeetingDetailPage({ params }: { params: Promise<{ 
           </tbody>
         </table>
       </div>
+
+      <DeleteMeetingSection meetingId={meeting.id} meetingTitle={meeting.title} summary={deletionSummary} />
     </div>
   );
 }

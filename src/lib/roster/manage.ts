@@ -3,6 +3,7 @@ import { requireChapterAccess } from "@/lib/auth/rbac";
 import { getAddableOpenCategories, getOpenCategories } from "@/lib/chapters/availability";
 import { getLeaderboard } from "@/lib/points/score";
 import { slugify } from "@/lib/slugify";
+import { membersHiddenFromRoster } from "@/lib/medical-leave";
 
 /**
  * Roster Sheet interactive management (2026-09-16 correction) — data loading
@@ -129,6 +130,9 @@ export async function getRosterWizardData(meetingId: string): Promise<RosterWiza
 
   await requireChapterAccess(meeting.chapterId, "roster:manage");
 
+  // Members on medical leave who are set to "don't show in the roster sheet" on this meeting's date.
+  const onLeave = await membersHiddenFromRoster(meeting.startsAt);
+
   const [existingRoster, chiefGuestCandidates, leadership, assignments, openCategoryCandidates, addableOpenCategories] = await Promise.all([
     db.roster.findUnique({
       where: { meetingId },
@@ -152,15 +156,15 @@ export async function getRosterWizardData(meetingId: string): Promise<RosterWiza
     getAddableOpenCategories(meeting.chapterId),
   ]);
 
-  const foundingTeam = FOUNDING_ROLE_ORDER.map((key) => leadership.find((l) => l.role.key === key))
+  const foundingTeam = FOUNDING_ROLE_ORDER.map((key) => leadership.find((l) => l.role.key === key && !onLeave.has(l.memberId)))
     .filter((l): l is (typeof leadership)[number] => Boolean(l))
     .map((l) => ({ memberId: l.memberId, memberName: l.member.name, photoUrl: l.member.photoUrl, roleLabel: l.role.label }));
 
   const leadershipTeam = leadership
-    .filter((l) => !(FOUNDING_ROLE_ORDER as readonly string[]).includes(l.role.key))
+    .filter((l) => !(FOUNDING_ROLE_ORDER as readonly string[]).includes(l.role.key) && !onLeave.has(l.memberId))
     .map((l) => ({ memberId: l.memberId, memberName: l.member.name, photoUrl: l.member.photoUrl, roleLabel: l.role.label }));
 
-  const coordinators = assignments.map((a) => ({
+  const coordinators = assignments.filter((a) => !onLeave.has(a.memberId)).map((a) => ({
     memberId: a.memberId,
     memberName: a.member.name,
     photoUrl: a.member.photoUrl,
@@ -175,6 +179,7 @@ export async function getRosterWizardData(meetingId: string): Promise<RosterWiza
       chapterId: meeting.chapterId,
       status: "ACTIVE",
       rosterEligible: true,
+      ...(onLeave.size ? { id: { notIn: [...onLeave] } } : {}),
     },
     include: { company: true, category: true },
     orderBy: { joinedAt: "asc" },

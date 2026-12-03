@@ -10,7 +10,14 @@ import { membershipEditScope } from "@/lib/members/membership-access";
 import { getNumberSetting, setNumberSetting } from "@/lib/settings";
 import { requireAdminSession } from "@/lib/auth/rbac";
 
-export type BulkMembershipState = { error?: string; saved?: number };
+export type BulkMembershipState = {
+  error?: string;
+  saved?: number;
+  /** What is now stored for every member in the submitted table (paid years / joining date), so the screen can show exactly that. */
+  applied?: Record<string, { paid: number[]; joined: string }>;
+  /** Ticks the server did not keep, with the reason — shown to the admin instead of silently dropping them. */
+  rejected?: string[];
+};
 
 /** Save every row of the bulk "Joining dates & paid years" table in one go. Only rows that changed are written. */
 export async function saveMembershipBulk(_prev: BulkMembershipState | undefined, formData: FormData): Promise<BulkMembershipState> {
@@ -21,12 +28,16 @@ export async function saveMembershipBulk(_prev: BulkMembershipState | undefined,
 
   const members = await db.member.findMany({
     where: { id: { in: ids }, ...(scope === "ALL" ? {} : { chapterId: scope }) },
-    select: { id: true, joinedAt: true, membershipPaidTerms: true },
+    select: { id: true, name: true, joinedAt: true, membershipPaidTerms: true },
   });
+  const names = new Map(members.map((m) => [m.id, m.name]));
   const todayKey = istDateKey(new Date());
   const dueDays = await getNumberSetting("membership.dueDaysBefore");
 
   const updates: { id: string; joinedAt?: Date; membershipPaidTerms: number[]; from: string; to: string }[] = [];
+  const applied: Record<string, { paid: number[]; joined: string }> = {};
+  const rejected: string[] = [];
+  if (members.length < ids.length) rejected.push(`${ids.length - members.length} member(s) in the list couldn't be saved (not found, or outside your chapter).`);
   for (const m of members) {
     const rawJoined = String(formData.get(`joined_${m.id}`) ?? "");
     const oldKey = istDateKey(m.joinedAt);
@@ -41,9 +52,15 @@ export async function saveMembershipBulk(_prev: BulkMembershipState | undefined,
     }
     const firstYear = Number(joinedKey.slice(0, 4));
     const lastYear = termYearAt(joinedKey, addDaysKey(todayKey, dueDays));
-    const paid = [...new Set(formData.getAll(`paid_${m.id}`).map(Number))]
-      .filter((y) => Number.isInteger(y) && y >= firstYear && y <= lastYear)
-      .sort((a, b) => a - b);
+    const requested = [...new Set(formData.getAll(`paid_${m.id}`).map(Number))].filter((y) => Number.isInteger(y));
+    const paid = requested.filter((y) => y >= firstYear && y <= lastYear).sort((a, b) => a - b);
+    const dropped = requested.filter((y) => y < firstYear || y > lastYear).sort((a, b) => a - b);
+    if (dropped.length) {
+      rejected.push(
+        `${names.get(m.id) ?? "A member"}: ${dropped.join(", ")} not saved — only years from ${firstYear} to ${lastYear} can be marked paid for a joining date of ${joinedKey}.`,
+      );
+    }
+    applied[m.id] = { paid, joined: joinedKey };
     const sameTerms = paid.length === m.membershipPaidTerms.length && paid.every((y, i) => y === [...m.membershipPaidTerms].sort((a, b) => a - b)[i]);
     if (joinedKey === oldKey && sameTerms) continue;
     const parts = joinedKey.split("-").map(Number);
@@ -67,7 +84,8 @@ export async function saveMembershipBulk(_prev: BulkMembershipState | undefined,
   }
   revalidatePath("/admin/members/membership");
   revalidatePath("/admin/accounts/unpaid");
-  return { saved: updates.length };
+  revalidatePath("/admin/accounts/renewals");
+  return { saved: updates.length, applied, rejected };
 }
 
 /** How many days before a member's year starts the annual fee falls due. */

@@ -21,7 +21,6 @@ export default async function MarketingHistoryPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Publishing History</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">Published and failed posts across every platform.</p>
         </div>
         <ExportButton dataset="marketing" />
       </div>

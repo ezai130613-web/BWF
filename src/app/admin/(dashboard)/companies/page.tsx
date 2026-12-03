@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
+import { CompanyRow } from "@/components/admin/company-row";
 import { CreateCompanyForm } from "@/components/admin/create-company-form";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
@@ -18,11 +19,6 @@ export default async function CompaniesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Companies</h1>
-          <p className="mt-1 max-w-xl text-sm text-neutral-600">
-            A company is not a member (brief §14) — one company can have several BWF
-            representatives across different chapters. Companies can also be created straight from the
-            Add member form on the Members page.
-          </p>
         </div>
         <ExportButton dataset="companies" />
       </div>
@@ -35,20 +31,27 @@ export default async function CompaniesPage() {
               <th className="px-4 py-3 font-medium">Website</th>
               <th className="px-4 py-3 font-medium">GST</th>
               <th className="px-4 py-3 font-medium">Members</th>
+              <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {companies.map((company) => (
-              <tr key={company.id}>
-                <td className="px-4 py-3 text-neutral-900">{company.name}</td>
-                <td className="px-4 py-3 text-neutral-500">{company.website ?? "—"}</td>
-                <td className="px-4 py-3 font-mono text-xs text-neutral-500">{company.gstNumber ?? "—"}</td>
-                <td className="px-4 py-3 text-neutral-600">{company._count.members}</td>
-              </tr>
+              <CompanyRow
+                key={company.id}
+                company={{
+                  id: company.id,
+                  name: company.name,
+                  website: company.website,
+                  gstNumber: company.gstNumber,
+                  description: company.description,
+                  logoUrl: company.logoUrl,
+                  memberCount: company._count.members,
+                }}
+              />
             ))}
             {companies.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-neutral-400">
+                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400">
                   No companies yet.
                 </td>
               </tr>

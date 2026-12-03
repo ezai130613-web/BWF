@@ -16,7 +16,6 @@ export default async function FaqsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />FAQs</h1>
-          <p className="mt-1 max-w-xl text-sm text-neutral-600">Shown on the public /faqs page.</p>
         </div>
         <ExportButton dataset="faqs" />
       </div>

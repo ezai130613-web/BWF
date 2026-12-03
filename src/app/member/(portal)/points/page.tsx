@@ -12,7 +12,6 @@ export default async function MemberPointsPage() {
       <PageHeader
         icon={Trophy}
         title="My Points"
-        description="Every contribution builds your BWF Score — Member Activity → Points Earned → Overall BWF Score."
       />
 
       <div className="flex flex-col items-center rounded-3xl bg-gradient-to-br from-emerald-900 to-emerald-700 p-8 text-center text-white shadow-md">

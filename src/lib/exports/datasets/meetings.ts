@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { reminderScheduledFor } from "@/lib/meetings/reminders";
+import { rosterHiddenResolver } from "@/lib/medical-leave";
 import { chapterScope, effectiveChapterId, istDayEnd, istDayStart } from "../access";
 import type { ExportDataset } from "./types";
 import type { Prisma, AttendanceStatus } from "@/generated/prisma/client";
@@ -168,6 +169,8 @@ const roster: ExportDataset = {
   scope: (a) => chapterScope(a, "roster:manage"),
   async load(scope, params) {
     const chapterId = effectiveChapterId(scope, params.get("chapterId"));
+    // Medical leave set to "don't show in the roster sheet" is left out of each roster's scores, by meeting date.
+    const hiddenOn = await rosterHiddenResolver();
     const [assignments, rosters] = await Promise.all([
       db.rosterAssignment.findMany({
         where: chapterId ? { chapterId } : {},
@@ -206,18 +209,21 @@ const roster: ExportDataset = {
           { header: "Score", key: "score", type: "number" },
           { header: "App Points", key: "points", type: "number" },
         ],
-        rows: rosters.flatMap((r) =>
-          r.scores.map((s, i) => ({
-            date: r.meeting.startsAt,
-            meeting: r.meeting.title,
-            chapter: r.meeting.chapter.name,
-            saved: r.savedAt,
-            position: i + 1,
-            member: s.member.name,
-            score: s.score,
-            points: s.systemPoints,
-          })),
-        ),
+        rows: rosters.flatMap((r) => {
+          const hidden = hiddenOn(r.meeting.startsAt);
+          return r.scores
+            .filter((s) => !hidden.has(s.memberId))
+            .map((s, i) => ({
+              date: r.meeting.startsAt,
+              meeting: r.meeting.title,
+              chapter: r.meeting.chapter.name,
+              saved: r.savedAt,
+              position: i + 1,
+              member: s.member.name,
+              score: s.score,
+              points: s.systemPoints,
+            }));
+        }),
       },
     ];
   },

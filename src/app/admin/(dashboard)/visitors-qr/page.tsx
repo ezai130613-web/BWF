@@ -26,12 +26,6 @@ export default async function VisitorsQrPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Visitors QR</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Generate a secure, meeting-specific visitor QR — distinct from the member check-in QR.
-          Scanning it opens a short registration form that identifies the chapter and meeting
-          automatically. Reopening a meeting here shows its existing QR rather than making a new
-          one.
-        </p>
       </div>
 
       {scope === "ALL" && !chapterId ? (

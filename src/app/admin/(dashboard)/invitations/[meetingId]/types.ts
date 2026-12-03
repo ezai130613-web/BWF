@@ -1,7 +1,8 @@
 import type { InvitationGuest } from "@/lib/invitations/poster";
 
 /** PAYMENT (2026-10-21) prints the meeting payment QR image from Website Content (`payment.qrCodeUrl`). */
-export type QrTarget = "LOCATION" | "REGISTRATION" | "PAYMENT";
+/** CUSTOM (2026-12-04) prints a QR image the admin uploaded for this meeting. */
+export type QrTarget = "LOCATION" | "REGISTRATION" | "PAYMENT" | "CUSTOM";
 
 /** The invitation's own editable fields — never written back to Meeting/ChiefGuest. */
 export interface InvitationFormValues {
@@ -21,6 +22,9 @@ export interface InvitationFormValues {
   isComplimentary: boolean;
   includeQr: boolean;
   qrTarget: QrTarget;
+  /** CUSTOM only — URL of the uploaded QR image (our own storage) and its caption. */
+  customQrUrl: string;
+  customQrCaption: string;
   /** Empty = BWF's bundled photo behind the green panel. */
   backgroundPhotoUrl: string;
 }

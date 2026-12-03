@@ -86,11 +86,6 @@ export default async function PaymentsPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Payment Management</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Member payment submissions — monthly meeting fees (from the member portal or app; older ones at check-in) and
-            annual membership. Independent of attendance. Pending submissions are never counted as
-            verified receipts.
-          </p>
         </div>
         <div className="flex items-center gap-4">
           <Link href="/admin/payments/links" className="text-sm text-neutral-600 underline hover:text-emerald-800">

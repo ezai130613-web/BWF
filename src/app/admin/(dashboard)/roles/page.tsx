@@ -20,13 +20,6 @@ export default async function RolesPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Roles & Permissions</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Tick a box to grant a permission to a role, untick to remove it — changes apply on each
-          user&rsquo;s next sign-in. Payment permissions are held by Accounts Department and Super
-          Admin by default; granting &ldquo;View meeting payment submissions&rdquo; to Chapter Admin shows
-          them only their own chapter. Super Admin&rsquo;s own permissions are fixed and can&rsquo;t be
-          edited here, to avoid an accidental lockout.
-        </p>
       </div>
 
       <ReauthGuard>

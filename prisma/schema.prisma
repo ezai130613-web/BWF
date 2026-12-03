@@ -525,6 +525,8 @@ model Member {
   rosterScores          RosterScore[]
   consumersBrought      Consumer[]
   chiefGuestsBrought    MemberChiefGuest[]
+  /// 2026-12-04 — medical leave periods set by admin (Medical Leave page).
+  medicalLeaves         MedicalLeave[]
   /// 2026-12-03 — visitors this member recorded (record-a-visitor tile).
   visitorsBrought       MemberVisitor[]
   /// 2026-12-03 — public Chief Guests this member is credited as having referred.
@@ -2852,4 +2854,33 @@ model PaymentFollowUp {
 
   @@index([memberId, createdAt])
   @@map("payment_follow_ups")
+}
+
+/// 2026-12-04 — a member on medical leave (admin: Medical Leave page). While
+/// today (or the meeting date, for rosters) falls inside [fromDate, toDate],
+/// `showInRoster` / `showInUnpaid` decide whether the member is listed on the
+/// roster sheet / the Unpaid Members report. Dates are IST calendar dates.
+model MedicalLeave {
+  id       String @id @default(cuid())
+  memberId String
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  fromDate DateTime @db.Date
+  toDate   DateTime @db.Date
+
+  /// Optional R2 URL of the uploaded medical certificate.
+  certificateUrl String?
+  note           String?
+
+  showInRoster Boolean
+  showInUnpaid Boolean
+
+  createdByUserId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([memberId])
+  @@index([fromDate, toDate])
+  @@map("medical_leaves")
 }

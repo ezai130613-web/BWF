@@ -25,11 +25,6 @@ export default async function QrCodesPage({
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />QR Code Generation</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Generate a secure, meeting-specific registration QR — members scan it, sign in, and
-          check themselves in. Reopening a meeting here shows its existing QR rather than making a
-          new one.
-        </p>
       </div>
 
       {scope === "ALL" && !chapterId ? (

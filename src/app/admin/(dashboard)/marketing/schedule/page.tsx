@@ -29,9 +29,6 @@ export default async function MarketingSchedulePage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Scheduling</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Pick a piece of content to select platforms, write per-platform captions, and choose publishing times.
-          </p>
         </div>
         <Link
           href="/admin/marketing/create"

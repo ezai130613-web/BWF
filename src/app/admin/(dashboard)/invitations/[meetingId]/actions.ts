@@ -6,6 +6,8 @@ import { requireAdminSession, requireChapterAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import { MAX_INVITATION_GUESTS } from "@/lib/invitations/poster";
+import { isOwnStorageUrl } from "@/lib/storage";
+import { encodeQrTarget } from "./qr-target";
 import type { InvitationFormValues } from "./types";
 
 async function getMeetingOrThrow(meetingId: string) {
@@ -42,7 +44,9 @@ const valuesSchema = z.object({
   feeNote: text(120),
   isComplimentary: z.boolean(),
   includeQr: z.boolean(),
-  qrTarget: z.enum(["LOCATION", "REGISTRATION", "PAYMENT"]),
+  qrTarget: z.enum(["LOCATION", "REGISTRATION", "PAYMENT", "CUSTOM"]),
+  customQrUrl: text(1000),
+  customQrCaption: text(60),
   backgroundPhotoUrl: text(1000),
 });
 
@@ -53,6 +57,10 @@ export async function saveInvitation(meetingId: string, input: InvitationFormVal
   await requireChapterAccess(meeting.chapterId, "invitations:manage");
 
   const v = valuesSchema.parse(input);
+  if (v.qrTarget === "CUSTOM" && v.includeQr) {
+    if (!v.customQrUrl) throw new Error("Upload your QR image, or choose another QR option.");
+    if (!isOwnStorageUrl(v.customQrUrl, "image")) throw new Error("The QR image must be uploaded with the Upload button (not a pasted link).");
+  }
   const data = {
     headingLine1: v.eyebrow,
     headingLine2: v.headline,
@@ -69,7 +77,7 @@ export async function saveInvitation(meetingId: string, input: InvitationFormVal
     feeNote: v.feeNote || null,
     isComplimentary: v.isComplimentary,
     includeQr: v.includeQr,
-    qrTarget: v.qrTarget,
+    qrTarget: encodeQrTarget(v.qrTarget, v.customQrUrl, v.customQrCaption || "Scan the QR"),
     backgroundPhotoUrl: v.backgroundPhotoUrl || null,
     meetingSnapshotAt: meeting.updatedAt,
   };

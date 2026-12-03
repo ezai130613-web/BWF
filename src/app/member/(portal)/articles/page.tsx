@@ -28,7 +28,6 @@ export default async function MemberArticlesPage() {
       <PageHeader
         icon={FileText}
         title="Articles"
-        description="Submit an article for BWF to review. Nothing you write goes public until an admin approves it."
       />
 
       {submissions.length > 0 ? (

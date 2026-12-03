@@ -6,6 +6,7 @@ import { requireAdminSession, requireChapterAccess } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
 import { addOpenCategoryForChapter, getSpecialMemberIds, isHiddenSpecialMember } from "@/lib/roster/manage";
 import { getLeaderboard } from "@/lib/points/score";
+import { membersHiddenFromRoster } from "@/lib/medical-leave";
 
 /**
  * Roster Sheet interactive management (2026-09-16 correction) — the single
@@ -60,10 +61,12 @@ export async function saveRoster(input: SaveRosterInput): Promise<{ error?: stri
   const includeCoordinators = Boolean(input.includeCoordinators);
   const includeFounders = Boolean(input.includeFounders);
   const { coordinatorIds, founderIds } = await getSpecialMemberIds(meeting.chapterId);
+  // Medical leave set to "don't show in the roster sheet" on this meeting's date.
+  const onLeave = await membersHiddenFromRoster(meeting.startsAt);
   const eligibleMemberIds = new Set(
     (
       await db.member.findMany({
-        where: { chapterId: meeting.chapterId, status: "ACTIVE", rosterEligible: true },
+        where: { chapterId: meeting.chapterId, status: "ACTIVE", rosterEligible: true, ...(onLeave.size ? { id: { notIn: [...onLeave] } } : {}) },
         select: { id: true },
       })
     )

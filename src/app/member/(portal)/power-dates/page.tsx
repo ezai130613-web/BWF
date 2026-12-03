@@ -31,7 +31,6 @@ export default async function MemberPowerDatesPage() {
       <PageHeader
         icon={Rocket}
         title="Power Dates"
-        description="A BWF member takes one or more fellow members to meet their own external business connection — opening doors for each other."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

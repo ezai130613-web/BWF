@@ -23,9 +23,6 @@ export default async function AttendancePage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Attendance Management</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Meeting-wise attendance — expected, Present, Absent, and check-in times per member.
-          </p>
         </div>
         <div className="flex items-center gap-4">
           <ExportButton dataset="attendance" params={{ chapterId }} />

@@ -47,10 +47,6 @@ export default async function MembershipBulkPage({ searchParams }: { searchParam
           <AdminPageIcon />
           Joining dates &amp; paid years
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Annual membership runs from each member&rsquo;s joining date. Set the date here for many members at once, and tick the years already paid
-          before this website was used. To change one member, open them from <Link href="/admin/members" className="underline hover:text-emerald-800">Members</Link>.
-        </p>
       </div>
 
       {scope === "ALL" ? <MembershipDueDaysForm days={dueDays} /> : null}

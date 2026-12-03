@@ -36,9 +36,6 @@ export default async function MarketingConnectedAccountsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />Connected Accounts</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          Manage which BWF social media accounts this system can publish to.
-        </p>
       </div>
 
       <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-sm">

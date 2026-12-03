@@ -27,11 +27,6 @@ export default async function InvitationsPage({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Meeting Invitation Generator</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Pick an existing chapter meeting to auto-fill a shareable invitation poster — chapter,
-            date, venue, chief guest, and visitor registration QR all come straight from that
-            meeting&rsquo;s own record.
-          </p>
         </div>
         <ExportButton dataset="invitations" params={{ chapterId }} />
       </div>

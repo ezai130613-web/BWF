@@ -30,10 +30,6 @@ export default async function VisitorsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
             <AdminPageIcon />Visitors</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-            Everyone who registered to visit a chapter meeting online (brief §23-25) — track
-            follow-up here, then send the strong ones to Apply for Membership.
-          </p>
         </div>
         <ExportButton dataset="visitors" />
       </div>

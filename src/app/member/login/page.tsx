@@ -21,9 +21,6 @@ export default function MemberLoginPage() {
             <h1 className="text-lg font-semibold text-neutral-900">Member Login</h1>
           </div>
         </div>
-        <p className="mt-3 text-sm text-neutral-500">
-          First time? Use the username and temporary password BWF gave you.
-        </p>
         <div className="mt-6">
           <Suspense fallback={null}>
             <LoginForm

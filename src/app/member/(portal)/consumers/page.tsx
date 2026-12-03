@@ -14,7 +14,6 @@ export default async function MemberConsumersPage() {
       <PageHeader
         icon={ShoppingBag}
         title="Consumers"
-        description="End consumers — real construction requirements, not prospective members — you've brought to a chapter meeting."
       />
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">

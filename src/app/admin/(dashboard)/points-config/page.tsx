@@ -19,12 +19,6 @@ export default async function PointsConfigPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
           <AdminPageIcon />BWF App — Points & Scoring</h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          How many points a member earns for each activity, in the form &ldquo;Every N &hellip; = P
-          points&rdquo; — e.g. every ₹500 of Thank You Slip value = 1 point. Only whole multiples
-          score (₹1,400 at ₹500 = 1 point earns 2 points). Set points to 0 to exclude an activity
-          from scoring entirely.
-        </p>
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">

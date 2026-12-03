@@ -21,12 +21,10 @@ export const secondaryButtonClass =
 export function PageHeader({
   icon: Icon,
   title,
-  description,
   action,
 }: {
   icon?: LucideIcon;
   title: string;
-  description?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
@@ -39,7 +37,6 @@ export function PageHeader({
         ) : null}
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">{title}</h1>
-          {description ? <p className="mt-1 max-w-3xl text-sm text-neutral-600">{description}</p> : null}
         </div>
       </div>
       {action}

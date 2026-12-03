@@ -30,9 +30,6 @@ export default async function RecordVisitorPaymentPage() {
           <AdminPageIcon />
           Record Visitor Payment
         </h1>
-        <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-          For visitors who paid by cash, bank transfer, UPI or cheque. Pick the meeting, then the visitor. It is approved straight away.
-        </p>
       </div>
       <RecordVisitorPaymentForm
         meetings={meetings.map((m) => ({
