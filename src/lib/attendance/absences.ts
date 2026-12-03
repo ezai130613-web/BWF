@@ -4,6 +4,7 @@ import { sendEmail } from "@/lib/email";
 import { formatIst } from "@/lib/ist";
 import { SITE_URL } from "@/lib/site";
 import { closeMeetingAttendance } from "@/lib/attendance/manage";
+import { leaveWindowsByMember, onLeaveAt } from "@/lib/medical-leave";
 import { isWhatsAppEnabled, normalizeWhatsAppNumber, sendWhatsAppTemplate } from "@/lib/whatsapp";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -24,6 +25,9 @@ import type { Prisma } from "@/generated/prisma/client";
  *    absences up to a chosen date stop counting) or removes the member
  *    (deactivated everywhere; payment/attendance records are kept and an
  *    admin can restore them later).
+ *
+ * Medical leave (Admin → Medical Leave) excuses absences: a meeting inside a
+ * member's leave ends their streak, so no warning or review comes from it.
  *
  * "In a row" counts only the member's own chapter's meetings whose
  * attendance is closed, not CANCELLED, held after the member joined and
@@ -122,6 +126,8 @@ export async function getChapterAbsenceStreaks(chapterId: string, trackingFrom: 
     }),
   ]);
   const excusedUntil = new Map(courtesies.map((c) => [c.memberId, c._max.excusedUntil]));
+  // Medical leave excuses absences (2026-12-04): a meeting that falls inside a member's leave ends their streak, exactly like a granted courtesy.
+  const leaveWindows = await leaveWindowsByMember(members.map((m) => m.id));
 
   const streaks: AbsenceStreak[] = [];
   for (const member of members) {
@@ -130,6 +136,7 @@ export async function getChapterAbsenceStreaks(chapterId: string, trackingFrom: 
     for (const meeting of meetings) {
       if (meeting.startsAt < member.joinedAt) break;
       if (excused && meeting.startsAt <= excused) break;
+      if (onLeaveAt(leaveWindows.get(member.id), meeting.startsAt)) break;
       const record = meeting.attendances.find((a) => a.memberId === member.id);
       if (!record) continue;
       if (record.status === "PRESENT") break;
@@ -285,7 +292,7 @@ export async function evaluateChapterAbsences(chapterId: string, summary?: Absen
     if (!streak || streak.meetings.length < REVIEW_STREAK) {
       await db.absenceReview.update({
         where: { id: review.id },
-        data: { status: "DISMISSED", decidedAt: new Date(), decisionNote: "Closed automatically — no longer 3 absences in a row (attendance corrected or member not active)." },
+        data: { status: "DISMISSED", decidedAt: new Date(), decisionNote: "Closed automatically — no longer 3 absences in a row (attendance corrected, medical leave recorded, or member not active)." },
       });
       if (summary) summary.reviewsDismissed++;
     }

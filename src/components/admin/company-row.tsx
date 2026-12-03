@@ -8,6 +8,9 @@ type CompanyRowData = {
   id: string;
   name: string;
   website: string | null;
+  instagramUrl: string | null;
+  linkedinUrl: string | null;
+  youtubeUrl: string | null;
   gstNumber: string | null;
   description: string | null;
   logoUrl: string | null;
@@ -27,6 +30,25 @@ export function CompanyRow({ company }: { company: CompanyRowData }) {
       <tr>
         <td className="px-4 py-3 text-neutral-900">{company.name}</td>
         <td className="px-4 py-3 text-neutral-500">{company.website ?? "—"}</td>
+        <td className="px-4 py-3 text-neutral-500">
+          {[
+            ["Instagram", company.instagramUrl],
+            ["LinkedIn", company.linkedinUrl],
+            ["YouTube", company.youtubeUrl],
+          ].some(([, url]) => url) ? (
+            <span className="flex flex-wrap gap-x-3 gap-y-1">
+              {([["Instagram", company.instagramUrl], ["LinkedIn", company.linkedinUrl], ["YouTube", company.youtubeUrl]] as const).map(([label, url]) =>
+                url ? (
+                  <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="text-emerald-800 hover:underline">
+                    {label}
+                  </a>
+                ) : null,
+              )}
+            </span>
+          ) : (
+            "—"
+          )}
+        </td>
         <td className="px-4 py-3 font-mono text-xs text-neutral-500">{company.gstNumber ?? "—"}</td>
         <td className="px-4 py-3 text-neutral-600">{company.memberCount}</td>
         <td className="px-4 py-3 text-right">
@@ -37,7 +59,7 @@ export function CompanyRow({ company }: { company: CompanyRowData }) {
       </tr>
       {editing ? (
         <tr className="bg-neutral-50/60">
-          <td colSpan={5} className="px-4 py-4">
+          <td colSpan={6} className="px-4 py-4">
             <form action={formAction} className="grid gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
                 Company name
@@ -46,6 +68,18 @@ export function CompanyRow({ company }: { company: CompanyRowData }) {
               <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
                 Website (optional)
                 <input name="website" type="url" placeholder="https://" defaultValue={company.website ?? ""} className={input} />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+                Instagram link (optional)
+                <input name="instagramUrl" type="url" placeholder="https://www.instagram.com/…" defaultValue={company.instagramUrl ?? ""} className={input} />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+                LinkedIn link (optional)
+                <input name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/company/…" defaultValue={company.linkedinUrl ?? ""} className={input} />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+                YouTube link (optional)
+                <input name="youtubeUrl" type="url" placeholder="https://www.youtube.com/@…" defaultValue={company.youtubeUrl ?? ""} className={input} />
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
                 GST number (optional)

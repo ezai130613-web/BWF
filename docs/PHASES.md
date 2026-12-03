@@ -5142,3 +5142,20 @@ No schema change. Five independent read-only reviews + a runtime test on an isol
   throttled; support attachments forced to download with sandbox CSP and a content-type allowlist; query/body/Origin hardening; lint errors fixed.
   Login-CSRF needs a hub-side state value (not done).
 - **Small**: phone fields need ≥6 digits; `flipInitialFirstName` leaves ALL-CAPS names alone and handles "K.Ramanathan".
+
+### 2026-12-04 (evening) — medical leave excuses absences
+
+- `getChapterAbsenceStreaks` now treats a meeting whose IST date falls inside any of the member's medical-leave windows (from/to inclusive, regardless of the
+  roster/unpaid switches) as ending their absence streak — same mechanism as a granted courtesy. No warning/review comes from absences inside a leave;
+  an OPEN review that falls below 3 is auto-dismissed ("…medical leave recorded…"). Helpers `leaveWindowsByMember` / `onLeaveAt` in `src/lib/medical-leave.ts`.
+- Tested on an isolated DB (56 checks: boundaries incl. IST midnight, open-review dismissal, warnings, courtesy regression). Attendance records themselves are
+  unchanged: the member is still marked ABSENT for those meetings in attendance %/exports.
+
+### 2026-12-05 — company social links
+
+Migration `20261205120000_company_social_links` (additive: `companies.instagramUrl/linkedinUrl/youtubeUrl`; **not applied to the live DB**).
+- Admin → Companies: Instagram / LinkedIn / YouTube link fields on the add form and the Edit panel (http/https validated server-side), a "Social links" column in
+  the list, audit log before/after, Companies Excel export columns.
+- Application → PAID conversion also copies the applicant's Instagram/LinkedIn/YouTube links onto the company (fills blanks only when reusing a company).
+- Not shown on public pages (the public member page shows the company logo/name only).
+- Checked in a browser on an isolated DB: add with all three links, list column, Edit panel pre-filled.

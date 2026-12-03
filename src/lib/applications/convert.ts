@@ -81,6 +81,9 @@ export async function convertApplication(opts: {
     website: application.website,
     logoUrl: application.companyLogoUrl,
     description: application.companyInfo,
+    instagramUrl: application.instagramUrl,
+    linkedinUrl: application.linkedinUrl,
+    youtubeUrl: application.youtubeUrl,
   };
   const gstOwner = application.gstNumber ? await db.company.findUnique({ where: { gstNumber: application.gstNumber } }) : null;
   let matched = gstOwner ?? (await findMatchingCompany(application.companyName));

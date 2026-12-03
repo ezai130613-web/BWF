@@ -70,6 +70,31 @@ export async function rosterHiddenResolver(): Promise<(meetingStartsAt: Date) =>
   };
 }
 
+export type LeaveWindow = { from: string; to: string };
+
+/** Every medical-leave window (IST date keys) for the given members, whatever their roster/unpaid choices — a leave always excuses absences. */
+export async function leaveWindowsByMember(memberIds: string[]): Promise<Map<string, LeaveWindow[]>> {
+  const out = new Map<string, LeaveWindow[]>();
+  if (memberIds.length === 0) return out;
+  const leaves = await db.medicalLeave.findMany({
+    where: { memberId: { in: memberIds } },
+    select: { memberId: true, fromDate: true, toDate: true },
+  });
+  for (const l of leaves) {
+    const list = out.get(l.memberId) ?? [];
+    list.push({ from: dbDateKey(l.fromDate), to: dbDateKey(l.toDate) });
+    out.set(l.memberId, list);
+  }
+  return out;
+}
+
+/** True when a meeting starting at `meetingStartsAt` falls on a day inside any of the windows (IST, inclusive). */
+export function onLeaveAt(windows: LeaveWindow[] | undefined, meetingStartsAt: Date): boolean {
+  if (!windows || windows.length === 0) return false;
+  const key = istDateKey(meetingStartsAt);
+  return windows.some((w) => leaveCovers(w.from, w.to, key));
+}
+
 /**
  * MedicalLeave.certificateUrl holds the certificate's storage KEY (not a public URL) — the file is only ever opened
  * through a short-lived signed link from /api/admin/medical-leave/[id]/certificate. A full own-bucket URL is also

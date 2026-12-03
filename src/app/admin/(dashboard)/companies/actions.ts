@@ -8,6 +8,32 @@ import { logActivity } from "@/lib/audit";
 import { normalizeCompanyName } from "@/lib/companies/normalize";
 import { GST_FORMAT_ERROR, isValidGstNumber, normalizeGstNumber } from "@/lib/companies/gst";
 
+const SOCIAL_FIELDS = [
+  { key: "instagramUrl", label: "Instagram link" },
+  { key: "linkedinUrl", label: "LinkedIn link" },
+  { key: "youtubeUrl", label: "YouTube link" },
+] as const;
+
+const isHttpUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+/** Trimmed social links from the form (blank → null); returns a readable error for anything that isn't an http(s) link. */
+function readSocialLinks(formData: FormData): { error: string } | { links: { instagramUrl: string | null; linkedinUrl: string | null; youtubeUrl: string | null } } {
+  const links = { instagramUrl: null, linkedinUrl: null, youtubeUrl: null } as { instagramUrl: string | null; linkedinUrl: string | null; youtubeUrl: string | null };
+  for (const { key, label } of SOCIAL_FIELDS) {
+    const value = String(formData.get(key) ?? "").trim().slice(0, 500);
+    if (value && !isHttpUrl(value)) return { error: `The ${label} must start with http:// or https://` };
+    links[key] = value || null;
+  }
+  return { links };
+}
+
 const createSchema = z.object({
   name: z.string().min(1, "Name is required"),
   website: z.string().optional(),
@@ -27,6 +53,8 @@ export async function createCompany(_prevState: { error?: string } | undefined, 
     gstNumber: formData.get("gstNumber") || undefined,
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+  const social = readSocialLinks(formData);
+  if ("error" in social) return { error: social.error };
 
   const gstNumber = parsed.data.gstNumber ? normalizeGstNumber(parsed.data.gstNumber) : undefined;
   if (gstNumber && !isValidGstNumber(gstNumber)) return { error: GST_FORMAT_ERROR };
@@ -39,7 +67,7 @@ export async function createCompany(_prevState: { error?: string } | undefined, 
   const gstOwner = gstNumber ? existing.find((c) => c.gstNumber === gstNumber) : undefined;
   if (gstOwner) return { error: `GST number ${gstNumber} is already registered to “${gstOwner.name}”.` };
 
-  const company = await db.company.create({ data: { ...parsed.data, name: parsed.data.name.trim(), gstNumber } });
+  const company = await db.company.create({ data: { ...parsed.data, ...social.links, name: parsed.data.name.trim(), gstNumber } });
 
   await logActivity({
     userId: session.user.id,
@@ -61,15 +89,6 @@ const updateSchema = z.object({
   gstNumber: z.string().trim().max(40).optional(),
 });
 
-const isHttpUrl = (value: string) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-};
-
 /**
  * 2026-12-04 — edit a company in place, so a correction (name, website, GST,
  * description, logo) doesn't mean opening each member. Same duplicate rules as
@@ -89,6 +108,9 @@ export async function updateCompany(companyId: string, _prevState: { error?: str
 
   const current = await db.company.findUnique({ where: { id: companyId } });
   if (!current) return { error: "Company not found (it may have been removed)." };
+
+  const social = readSocialLinks(formData);
+  if ("error" in social) return { error: social.error };
 
   const { website, logoUrl } = parsed.data;
   if (website && !isHttpUrl(website)) return { error: "The website must start with http:// or https://" };
@@ -114,6 +136,7 @@ export async function updateCompany(companyId: string, _prevState: { error?: str
       description: parsed.data.description || null,
       logoUrl: logoUrl || null,
       gstNumber,
+      ...social.links,
     },
   });
 
@@ -123,8 +146,8 @@ export async function updateCompany(companyId: string, _prevState: { error?: str
     entity: "Company",
     entityId: companyId,
     metadata: {
-      before: { name: current.name, website: current.website, gstNumber: current.gstNumber, logoUrl: current.logoUrl },
-      after: { name: parsed.data.name, website: website || null, gstNumber, logoUrl: logoUrl || null },
+      before: { name: current.name, website: current.website, gstNumber: current.gstNumber, logoUrl: current.logoUrl, instagramUrl: current.instagramUrl, linkedinUrl: current.linkedinUrl, youtubeUrl: current.youtubeUrl },
+      after: { name: parsed.data.name, website: website || null, gstNumber, logoUrl: logoUrl || null, ...social.links },
     },
   });
 

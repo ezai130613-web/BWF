@@ -341,15 +341,19 @@ model Category {
 }
 
 model Company {
-  id          String  @id @default(cuid())
-  name        String
-  description String?
-  website     String?
-  logoUrl     String?
+  id           String  @id @default(cuid())
+  name         String
+  description  String?
+  website      String?
+  /// 2026-12-04 — the company's own social links (separate from a member's personal ones).
+  instagramUrl String?
+  linkedinUrl  String?
+  youtubeUrl   String?
+  logoUrl      String?
   /// Optional GSTIN (2026-10-05), stored normalized (no spaces, uppercase —
   /// src/lib/companies/gst.ts). Unique: one registration can't belong to two
   /// Company rows, which also catches a duplicate typed under another name.
-  gstNumber   String? @unique
+  gstNumber    String? @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -29,6 +29,7 @@ export default async function CompaniesPage() {
             <tr>
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Website</th>
+              <th className="px-4 py-3 font-medium">Social links</th>
               <th className="px-4 py-3 font-medium">GST</th>
               <th className="px-4 py-3 font-medium">Members</th>
               <th className="px-4 py-3" />
@@ -42,6 +43,9 @@ export default async function CompaniesPage() {
                   id: company.id,
                   name: company.name,
                   website: company.website,
+                  instagramUrl: company.instagramUrl,
+                  linkedinUrl: company.linkedinUrl,
+                  youtubeUrl: company.youtubeUrl,
                   gstNumber: company.gstNumber,
                   description: company.description,
                   logoUrl: company.logoUrl,
@@ -51,7 +55,7 @@ export default async function CompaniesPage() {
             ))}
             {companies.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
                   No companies yet.
                 </td>
               </tr>

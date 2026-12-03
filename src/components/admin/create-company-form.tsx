@@ -29,6 +29,33 @@ export function CreateCompanyForm() {
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+        Instagram link (optional)
+        <input
+          name="instagramUrl"
+          type="url"
+          placeholder="https://www.instagram.com/…"
+          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+        LinkedIn link (optional)
+        <input
+          name="linkedinUrl"
+          type="url"
+          placeholder="https://www.linkedin.com/company/…"
+          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+        YouTube link (optional)
+        <input
+          name="youtubeUrl"
+          type="url"
+          placeholder="https://www.youtube.com/@…"
+          className="rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
         GST number (optional)
         <input
           name="gstNumber"
