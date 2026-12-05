@@ -36,13 +36,13 @@ import {
   Award,
   CircleHelp,
   MessageSquare,
-  Mail,
   UserCog,
   Settings,
   ShieldCheck,
   HeartPulse,
   type LucideIcon,
 } from "lucide-react";
+import { MARKETING_ENABLED, MARKETING_PERMISSION } from "@/lib/marketing/enabled";
 
 /**
  * Admin sidebar items, grouped like the member portal's nav (2026-10-21).
@@ -67,7 +67,7 @@ export type AdminNavItem = {
   workspace: Workspace | Workspace[];
 };
 
-export const ADMIN_NAV_GROUPS: { title: string; items: AdminNavItem[] }[] = [
+const ALL_NAV_GROUPS: { title: string; items: AdminNavItem[] }[] = [
   {
     title: "Overview",
     items: [
@@ -154,7 +154,6 @@ export const ADMIN_NAV_GROUPS: { title: string; items: AdminNavItem[] }[] = [
       { href: "/admin/calendar", label: "Calendar", icon: CalendarClock, permission: "content:manage", workspace: "website" },
       { href: "/admin/faqs", label: "FAQs", icon: CircleHelp, permission: "content:manage", workspace: "website" },
       { href: "/admin/feedback", label: "Feedback", icon: MessageSquare, permission: "feedback:view", workspace: "website" },
-      { href: "/admin/contact-requests", label: "Vendor Contact Requests", icon: Mail, permission: "contact_requests:view", workspace: "website" },
     ],
   },
   {
@@ -167,6 +166,21 @@ export const ADMIN_NAV_GROUPS: { title: string; items: AdminNavItem[] }[] = [
     ],
   },
 ];
+
+/**
+ * Marketing Admin is switched off (src/lib/marketing/enabled.ts): its nav
+ * items are dropped here, which also removes the Marketing workspace from
+ * availableWorkspaces() / the picker / the access editor, because those all
+ * derive from this list. The items stay defined above for when it returns.
+ */
+function isMarketingItem(item: AdminNavItem): boolean {
+  return item.workspace === "marketing" || item.href === "/admin/marketing" || item.href.startsWith("/admin/marketing/");
+}
+
+export const ADMIN_NAV_GROUPS = ALL_NAV_GROUPS.map((g) => ({
+  ...g,
+  items: g.items.filter((item) => MARKETING_ENABLED || !isMarketingItem(item)),
+})).filter((g) => g.items.length > 0);
 
 // Chapter Admin holds no global permissions but does get scoped access
 // to Members/Meetings/Visitors within their own chapter (see
@@ -200,7 +214,7 @@ const ALL_ITEMS = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
  */
 export function permissionPanels(allKeys: string[]): { title: string; keys: string[] }[] {
   const seen = new Set<string>();
-  const groups: { title: string; keys: string[] }[] = (["website", "performance", "marketing", "accounts"] as Workspace[]).map((ws) => {
+  const groups: { title: string; keys: string[] }[] = (["website", "performance", "marketing", "accounts"] as Workspace[]).filter((ws) => MARKETING_ENABLED || ws !== "marketing").map((ws) => {
     const keys: string[] = [];
     for (const item of ALL_ITEMS) {
       const inWs = Array.isArray(item.workspace) ? item.workspace[0] === ws : item.workspace === ws;
@@ -211,7 +225,8 @@ export function permissionPanels(allKeys: string[]): { title: string; keys: stri
     }
     return { title: WORKSPACE_LABELS[ws], keys };
   });
-  const other = allKeys.filter((k) => !seen.has(k));
+  // Hidden while Marketing Admin is off, so it doesn't surface under "Other".
+  const other = allKeys.filter((k) => !seen.has(k) && (MARKETING_ENABLED || k !== MARKETING_PERMISSION));
   if (other.length) groups.push({ title: "Other", keys: other });
   return groups.filter((g) => g.keys.length);
 }
@@ -223,7 +238,7 @@ export function permissionPanels(allKeys: string[]): { title: string; keys: stri
  * only, instead of always offering all of them).
  */
 export function availableWorkspaces(permissions: Set<string>): Workspace[] {
-  const order: Workspace[] = ["website", "performance", "marketing", "accounts"];
+  const order: Workspace[] = MARKETING_ENABLED ? ["website", "performance", "marketing", "accounts"] : ["website", "performance", "accounts"];
   return order.filter((ws) =>
     ALL_ITEMS.some((item) => {
       if (item.permission === null || !permissions.has(item.permission)) return false;

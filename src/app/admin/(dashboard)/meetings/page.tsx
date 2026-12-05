@@ -7,6 +7,8 @@ import { formatIstDateTime } from "@/lib/ist";
 import { reminderScheduledFor } from "@/lib/meetings/reminders";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
+import type { MeetingStatus } from "@/generated/prisma/client";
 
 const STATUS_STYLES: Record<string, string> = {
   SCHEDULED: "bg-emerald-50 text-emerald-700",
@@ -17,27 +19,37 @@ const STATUS_STYLES: Record<string, string> = {
 export default async function MeetingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ chapterId?: string; deleted?: string }>;
+  searchParams: Promise<{ chapterId?: string; deleted?: string; status?: string; q?: string }>;
 }) {
   const scope = await getChapterScope("meetings:manage");
   const chapterFilter = scope === "ALL" ? {} : { chapterId: scope };
   // Roster Sheets' "+ Create a new meeting" link (src/app/admin/(dashboard)/roster/page.tsx)
   // passes ?chapterId= so the create form below starts pre-scoped to that
   // chapter instead of asking the admin to pick it again.
-  const { chapterId: preselectChapterId, deleted: deletedTitle } = await searchParams;
+  const { chapterId: preselectChapterId, deleted: deletedTitle, status: rawStatus, q: rawQ } = await searchParams;
+  const q = (rawQ ?? "").trim().slice(0, 100);
+  const status = rawStatus && rawStatus in STATUS_STYLES ? rawStatus : "";
 
   const session = await requireAdminSession();
   const now = new Date();
   const permissions = await getUserPermissionKeys(session.user.id);
   const canManageChiefGuests = permissions.has("chief_guests:manage");
 
-  const [meetings, chapters, chiefGuests] = await Promise.all([
+  const chapters = await db.chapter.findMany({ where: scope === "ALL" ? {} : { id: scope }, orderBy: { name: "asc" } });
+  // ?chapterId= also preselects the create form below (Roster's "+ Create a new meeting" link),
+  // so it doubles as the list's chapter filter. A Chapter Admin is always pinned to their own chapter.
+  const filterChapterId = scope === "ALL" && chapters.some((c) => c.id === preselectChapterId) ? preselectChapterId! : "";
+  const [meetings, chiefGuests] = await Promise.all([
     db.meeting.findMany({
-      where: chapterFilter,
+      where: {
+        ...chapterFilter,
+        ...(filterChapterId ? { chapterId: filterChapterId } : {}),
+        ...(status ? { status: status as MeetingStatus } : {}),
+        ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
+      },
       include: { chapter: true, _count: { select: { visitors: true } } },
       orderBy: { startsAt: "desc" },
     }),
-    db.chapter.findMany({ where: scope === "ALL" ? {} : { id: scope }, orderBy: { name: "asc" } }),
     db.chiefGuest.findMany({
       where: scope === "ALL" ? {} : { chapterId: scope },
       select: { id: true, name: true, chapterId: true },
@@ -67,6 +79,17 @@ export default async function MeetingsPage({
           </Link>
         </div>
       </div>
+
+      <ListFilterForm
+        resetHref="/admin/meetings"
+        fields={[
+          ...(scope === "ALL"
+            ? [{ kind: "select" as const, name: "chapterId", label: "Chapter", value: filterChapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) }]
+            : []),
+          { kind: "select", name: "status", label: "Status", value: status, allLabel: "All statuses", options: Object.keys(STATUS_STYLES).map((s) => ({ value: s, label: s.charAt(0) + s.slice(1).toLowerCase() })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Meeting title" },
+        ]}
+      />
 
       <div className="overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
@@ -112,7 +135,7 @@ export default async function MeetingsPage({
             {meetings.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-4 py-8 text-center text-neutral-400">
-                  No meetings yet.
+                  {filterChapterId || status || q ? "No meetings match these filters." : "No meetings yet."}
                 </td>
               </tr>
             ) : null}
@@ -124,7 +147,7 @@ export default async function MeetingsPage({
         chapters={chapters}
         chiefGuests={chiefGuests}
         canManageChiefGuests={canManageChiefGuests}
-        defaultChapterId={preselectChapterId && chapters.some((c) => c.id === preselectChapterId) ? preselectChapterId : undefined}
+        defaultChapterId={filterChapterId || (preselectChapterId && chapters.some((c) => c.id === preselectChapterId) ? preselectChapterId : undefined)}
       />
     </div>
   );

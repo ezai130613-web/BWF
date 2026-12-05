@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { closeAttendance } from "@/app/admin/(dashboard)/attendance/[meetingId]/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 /** Spec: "after closure, mark expected members without check-in Absent." Backfills real Attendance rows for the chapter's expected members who never checked in. */
 export function CloseAttendanceButton({ meetingId }: { meetingId: string }) {
@@ -11,8 +12,8 @@ export function CloseAttendanceButton({ meetingId }: { meetingId: string }) {
     <button
       type="button"
       disabled={pending}
-      onClick={() => {
-        if (!confirm("Close attendance and mark every expected member who hasn't checked in as Absent?")) return;
+      onClick={async () => {
+        if (!(await askConfirm({ title: "Close attendance?", message: "Every expected member who hasn't checked in will be marked Absent.", confirmLabel: "Close attendance" }))) return;
         startTransition(() => {
           void closeAttendance(meetingId);
         });

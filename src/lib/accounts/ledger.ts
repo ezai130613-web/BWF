@@ -51,7 +51,7 @@ export type LedgerRow = {
   memberId: string | null;
   paymentType: "MEETING" | "MEMBERSHIP" | null;
   /** Member payments with an invoice already made (2026-11-03). */
-  invoice: { number: string; sentAt: Date | null; sentTo: string | null; lastSentBy: string | null } | null;
+  invoice: { number: string; sentAt: Date | null; sentTo: string | null; lastSentBy: string | null; includeGst: boolean } | null;
   /**
    * True for rows that are NOT a Payment / VisitorPayment record (2026-12-03: visitors who paid online
    * on /visit — stamped on the Visitor row). They are shown for reconciliation only: no review, undo or
@@ -148,7 +148,7 @@ export async function getLedgerRows(filters: LedgerFilters, limit?: number): Pro
           include: {
             member: { include: { chapter: true } },
             meeting: true,
-            invoice: { select: { number: true, sentAt: true, sentTo: true, lastSentBy: true } },
+            invoice: { select: { number: true, sentAt: true, sentTo: true, lastSentBy: true, includeGst: true } },
           },
           orderBy: { createdAt: "desc" },
           take: limit,

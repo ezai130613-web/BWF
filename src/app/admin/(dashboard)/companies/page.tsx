@@ -4,11 +4,21 @@ import { CompanyRow } from "@/components/admin/company-row";
 import { CreateCompanyForm } from "@/components/admin/create-company-form";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
 
-export default async function CompaniesPage() {
+export default async function CompaniesPage({ searchParams }: { searchParams: Promise<{ chapterId?: string; q?: string }> }) {
   await requirePermission("companies:manage");
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 100);
+  const chapters = await db.chapter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const chapterId = chapters.some((c) => c.id === sp.chapterId) ? sp.chapterId! : "";
 
   const companies = await db.company.findMany({
+    // A company belongs to a chapter through its members.
+    where: {
+      ...(chapterId ? { members: { some: { chapterId } } } : {}),
+      ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+    },
     orderBy: { name: "asc" },
     include: { _count: { select: { members: true } } },
   });
@@ -22,6 +32,14 @@ export default async function CompaniesPage() {
         </div>
         <ExportButton dataset="companies" />
       </div>
+
+      <ListFilterForm
+        resetHref="/admin/companies"
+        fields={[
+          { kind: "select", name: "chapterId", label: "Chapter (by member)", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Company name" },
+        ]}
+      />
 
       <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full text-left text-sm">

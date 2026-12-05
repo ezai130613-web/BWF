@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useState, useTransition } from "react";
 import { createCalendarEvent, deleteCalendarEvent, updateCalendarEvent } from "@/app/admin/(dashboard)/calendar/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 type Result = { error?: string; ok?: boolean } | undefined;
 export type EventFormValues = {
@@ -134,8 +135,8 @@ export function CalendarEventForm({ chapters, event }: { chapters: { id: string;
           <button
             type="button"
             disabled={deleting}
-            onClick={() => {
-              if (!confirm("Delete this event? It will be removed from the calendar.")) return;
+            onClick={async () => {
+              if (!(await askConfirm({ title: "Delete event?", message: "It will be removed from the calendar.", confirmLabel: "Delete", tone: "danger" }))) return;
               startDelete(() => deleteCalendarEvent(event.id));
             }}
             className="text-sm text-red-600 hover:text-red-800 disabled:opacity-50"

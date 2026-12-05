@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
 import { createPresignedUpload, isStorageConfigured, MEDIA_KINDS, type MediaKind } from "@/lib/storage";
+import { MARKETING_ENABLED } from "@/lib/marketing/enabled";
 import { rateLimit, TOO_MANY_REQUESTS_ERROR } from "@/lib/rate-limit";
 
 /**
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
   }
 
   const { kind, filename, contentType, size } = parsed.data;
+  // Marketing Admin is switched off (src/lib/marketing/enabled.ts).
+  if (kind === "marketingVideo" && !MARKETING_ENABLED) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
   const maxBytes = MEDIA_KINDS[kind].maxBytes;
   if (size > maxBytes) {
     return NextResponse.json({ error: `File is too large — max ${Math.floor(maxBytes / (1024 * 1024))}MB.` }, { status: 400 });

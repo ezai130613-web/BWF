@@ -8,6 +8,7 @@ import {
   type CreatePartTermState,
 } from "@/app/admin/(dashboard)/payments/links/actions";
 import type { PartTermOptions } from "@/lib/payments/razorpay-admin";
+import { showCopyDialog } from "@/components/admin/dialog-host";
 
 const input =
   "w-full min-w-0 rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15";
@@ -74,7 +75,7 @@ export function SpecialMembershipLinkCard({ members }: { members: { id: string; 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt("Copy this:", text);
+      showCopyDialog(text);
     }
   }
 

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/auth/rbac";
+import { requireMarketing } from "@/lib/marketing/guard";
 import { logActivity } from "@/lib/audit";
 import { generateAssistantReply, isOpenAiConfigured } from "@/lib/marketing/openai";
 
@@ -29,7 +29,7 @@ async function loadMessages(conversationId: string): Promise<ChatMessageRow[]> {
  * "enforce access restrictions on both frontend and backend."
  */
 export async function sendScriptChatMessage(prevState: ChatActionState, formData: FormData): Promise<ChatActionState> {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const message = String(formData.get("message") ?? "").trim();
   if (!message) return { ...prevState, error: "Type a message first." };
@@ -76,7 +76,7 @@ export async function sendScriptChatMessage(prevState: ChatActionState, formData
 }
 
 export async function deleteConversation(conversationId: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
   await db.aiConversation.delete({ where: { id: conversationId } });
   revalidateScripts();
 }
@@ -101,7 +101,7 @@ const scriptSchema = z.object({
 });
 
 export async function createScript(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = scriptSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -115,7 +115,7 @@ export async function createScript(_prevState: { error?: string } | undefined, f
 const updateScriptSchema = scriptSchema.extend({ id: z.string() });
 
 export async function updateScript(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = updateScriptSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -131,14 +131,14 @@ export async function updateScript(_prevState: { error?: string } | undefined, f
 }
 
 export async function deleteScript(id: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
   await db.marketingScript.delete({ where: { id } });
   await logActivity({ action: "marketing_script.deleted", entity: "MarketingScript", entityId: id });
   revalidateScripts();
 }
 
 export async function duplicateScript(id: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const existing = await db.marketingScript.findUnique({ where: { id } });
   if (!existing) return;

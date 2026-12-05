@@ -45,7 +45,7 @@ export function PaymentProofField({ name, optional = false }: { name: string; op
 
   return (
     <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
-      <span>Payment proof (screenshot, receipt, or PDF){optional ? " — optional for cash" : ""}</span>
+      <span>Payment proof (screenshot of your UPI / bank payment, receipt, or PDF — not a BWF invoice){optional ? " — optional for cash" : ""}</span>
       <input type="hidden" name={name} value={value} />
 
       {value ? <p className="text-xs font-normal text-emerald-700">Uploaded ✓</p> : null}

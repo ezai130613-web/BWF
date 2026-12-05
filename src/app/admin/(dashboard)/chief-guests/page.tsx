@@ -4,16 +4,24 @@ import { db } from "@/lib/db";
 import { CreateChiefGuestForm } from "@/components/admin/create-chief-guest-form";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
 
-export default async function ChiefGuestsPage() {
+export default async function ChiefGuestsPage({ searchParams }: { searchParams: Promise<{ chapterId?: string; q?: string }> }) {
   await requirePermission("chief_guests:manage");
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 100);
 
-  const [guests, chapters, members] = await Promise.all([
+  const chapters = await db.chapter.findMany({ orderBy: { name: "asc" } });
+  const chapterId = chapters.some((c) => c.id === sp.chapterId) ? sp.chapterId! : "";
+  const [guests, members] = await Promise.all([
     db.chiefGuest.findMany({
+      where: {
+        ...(chapterId ? { chapterId } : {}),
+        ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { company: { contains: q, mode: "insensitive" } }] } : {}),
+      },
       include: { chapter: true, referredByMember: { select: { name: true, company: { select: { name: true } } } } },
       orderBy: [{ displayOrder: "asc" }, { visitedAt: "desc" }, { createdAt: "desc" }],
     }),
-    db.chapter.findMany({ orderBy: { name: "asc" } }),
     db.member.findMany({
       where: { status: "ACTIVE" },
       orderBy: { name: "asc" },
@@ -31,6 +39,14 @@ export default async function ChiefGuestsPage() {
         </div>
         <ExportButton dataset="chief-guests" />
       </div>
+
+      <ListFilterForm
+        resetHref="/admin/chief-guests"
+        fields={[
+          { kind: "select", name: "chapterId", label: "Chapter", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Name or company" },
+        ]}
+      />
 
       <div className="overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full text-left text-sm">

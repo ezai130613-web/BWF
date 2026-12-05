@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { MARKETING_ENABLED } from "@/lib/marketing/enabled";
 import { changeUserRole } from "@/app/admin/(dashboard)/users/actions";
 
 const initialState: { error?: string } = {};
@@ -33,7 +34,7 @@ export function ChangeUserRoleForm({
         <option value="ACCOUNTS">Accounts Department</option>
         <option value="WEBSITE_ADMIN">Website Admin</option>
         <option value="MEMBERSHIP_ADMIN">Membership Admin</option>
-        <option value="MARKETING_ADMIN">Marketing Admin</option>
+        {MARKETING_ENABLED || currentRoleKey === "MARKETING_ADMIN" ? <option value="MARKETING_ADMIN">Marketing Admin</option> : null}
         <option value="SUPER_ADMIN">Super Admin</option>
       </select>
 

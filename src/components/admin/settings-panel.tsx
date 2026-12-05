@@ -7,6 +7,7 @@ import {
   setFeedbackRecipientEnabled,
   toggleSetting,
 } from "@/app/admin/(dashboard)/settings/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
@@ -86,8 +87,8 @@ export function SettingsPanel({
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => {
-                    if (confirm(`Remove ${r.email}?`)) startTransition(() => removeFeedbackRecipient(r.id));
+                  onClick={async () => {
+                    if (await askConfirm({ title: "Remove recipient?", message: `Remove ${r.email}?`, confirmLabel: "Remove", tone: "danger" })) startTransition(() => removeFeedbackRecipient(r.id));
                   }}
                   className="text-xs text-red-700 hover:underline disabled:opacity-50"
                 >

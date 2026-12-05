@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { setAbsenceTracking } from "@/app/admin/(dashboard)/settings/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 /** Phase 38/39 — absence tracking switch and WhatsApp status, on Admin → Settings. */
 export function AttendanceAutomationSettings({
@@ -34,11 +35,11 @@ export function AttendanceAutomationSettings({
           <button
             type="button"
             disabled={pending}
-            onClick={() => {
+            onClick={async () => {
               const message = on
                 ? "Switch off automatic absence tracking? No meetings will be auto-closed and no warnings sent until it's switched back on."
                 : "Switch on automatic absence tracking? Counting starts from now — earlier absences are never counted.";
-              if (!confirm(message)) return;
+              if (!(await askConfirm({ title: on ? "Switch off absence tracking?" : "Switch on absence tracking?", message, confirmLabel: on ? "Switch off" : "Switch on", tone: on ? "danger" : "default" }))) return;
               startTransition(() => setAbsenceTracking(!on));
             }}
             className={`rounded-lg px-4 py-2 text-sm font-semibold shadow-sm disabled:opacity-50 ${

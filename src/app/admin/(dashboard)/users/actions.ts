@@ -7,6 +7,9 @@ import { hashPassword, newPasswordSchema } from "@/lib/auth/password";
 import { redirect } from "next/navigation";
 import { requirePermission, requireRecentAuth, requireRole } from "@/lib/auth/rbac";
 import { logActivity } from "@/lib/audit";
+import { MARKETING_ENABLED, MARKETING_PERMISSION } from "@/lib/marketing/enabled";
+
+const MARKETING_OFF_ERROR = "Marketing Admin is currently disabled, so that role can't be assigned.";
 
 const ADMIN_ASSIGNABLE_ROLES = [
   "SUPER_ADMIN",
@@ -47,6 +50,7 @@ export async function createAdminUser(_prevState: { error?: string } | undefined
   }
 
   const { name, email, password, roleKey, chapterId } = parsed.data;
+  if (!MARKETING_ENABLED && roleKey === "MARKETING_ADMIN") return { error: MARKETING_OFF_ERROR };
 
   const existing = await db.user.findUnique({ where: { email: email.toLowerCase() } });
   if (existing) {
@@ -102,6 +106,7 @@ export async function changeUserRole(_prevState: { error?: string } | undefined,
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
   const { userId, roleKey, chapterId } = parsed.data;
+  if (!MARKETING_ENABLED && roleKey === "MARKETING_ADMIN") return { error: MARKETING_OFF_ERROR };
 
   if (userId === session.user.id) {
     return { error: "You can't change your own role." };
@@ -183,13 +188,21 @@ async function loadAccessTarget(userId: string) {
   return { session, target };
 }
 
+/** Prisma `where` fragment that leaves a stored marketing grant alone while Marketing Admin is off. */
+function marketingGrantKept() {
+  return MARKETING_ENABLED ? {} : { NOT: { permission: { key: MARKETING_PERMISSION } } };
+}
+
 export async function setUserAccess(userId: string, formData: FormData) {
   const { session } = await loadAccessTarget(userId);
-  const requested = formData.getAll("permission").map(String);
+  // While Marketing Admin is switched off its checkbox isn't shown, so a save
+  // must neither add nor wipe a stored marketing grant (flipping the switch
+  // back on should restore exactly what was there).
+  const requested = formData.getAll("permission").map(String).filter((k) => MARKETING_ENABLED || k !== MARKETING_PERMISSION);
   const permissions = await db.permission.findMany({ where: { key: { in: requested } } });
 
   await db.$transaction([
-    db.userPermission.deleteMany({ where: { userId } }),
+    db.userPermission.deleteMany({ where: { userId, ...marketingGrantKept() } }),
     db.userPermission.createMany({ data: permissions.map((p) => ({ userId, permissionId: p.id })) }),
     db.user.update({ where: { id: userId }, data: { customAccess: true } }),
   ]);
@@ -210,7 +223,7 @@ export async function resetUserAccess(userId: string) {
   const { session } = await loadAccessTarget(userId);
 
   await db.$transaction([
-    db.userPermission.deleteMany({ where: { userId } }),
+    db.userPermission.deleteMany({ where: { userId, ...marketingGrantKept() } }),
     db.user.update({ where: { id: userId }, data: { customAccess: false } }),
   ]);
 

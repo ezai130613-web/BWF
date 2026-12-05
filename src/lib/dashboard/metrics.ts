@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { ADMIN_ACTOR_WHERE } from "@/lib/activity-log";
 import type { DateRange } from "@/lib/dashboard/date-range";
 
 /**
@@ -141,6 +142,8 @@ export async function getDashboardMetrics(scope: "ALL" | string, range: DateRang
     db.member.count({ where: { joinedAt: period } }),
     db.visitor.count({ where: { status: "CONVERTED", updatedAt: period } }),
     db.auditLog.findMany({
+      // Admin-panel users only — member / mobile / system entries stay out.
+      where: ADMIN_ACTOR_WHERE,
       orderBy: { createdAt: "desc" },
       take: 5,
       include: { user: { select: { name: true } } },

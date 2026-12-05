@@ -16,10 +16,8 @@ const SETTING_DEFAULTS = {
    * payments members already made; Super Admin / Accounts switch it on from
    * the Accounts page. */
   "attendance.requirePayment": false,
-  /** 2026-11-03 — email the invoice to the member automatically as soon as a
-   * Razorpay payment is confirmed. Off: admins send invoices themselves with
-   * the "Send invoice" button. Cash/bank/UPI/screenshot payments are always manual. */
-  "invoices.autoSendRazorpay": false,
+  // "invoices.autoSendRazorpay" removed 2026-12-05 — invoices are only ever sent manually.
+  // Any leftover AppSetting row with that key is inert.
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

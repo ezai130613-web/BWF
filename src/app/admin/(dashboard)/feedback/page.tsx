@@ -4,12 +4,30 @@ import { db } from "@/lib/db";
 import { formatIst, formatIstDateTime } from "@/lib/ist";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
+import type { FeedbackType } from "@/generated/prisma/client";
 
-export default async function FeedbackPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+const FEEDBACK_TYPES = ["MEETING", "EVENT", "MANAGEMENT", "GENERAL"];
+
+export default async function FeedbackPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ id?: string; chapterId?: string; type?: string; q?: string }>;
+}) {
   await requirePermission("feedback:view");
-  const { id: highlightId } = await searchParams;
+  const sp = await searchParams;
+  const highlightId = sp.id;
+  const q = (sp.q ?? "").trim().slice(0, 100);
+  const type = sp.type && FEEDBACK_TYPES.includes(sp.type) ? sp.type : "";
+  const chapters = await db.chapter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const chapterId = chapters.some((c) => c.id === sp.chapterId) ? sp.chapterId! : "";
 
   const feedback = await db.feedback.findMany({
+    where: {
+      ...(chapterId ? { chapterId } : {}),
+      ...(type ? { type: type as FeedbackType } : {}),
+      ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { message: { contains: q, mode: "insensitive" } }, { company: { contains: q, mode: "insensitive" } }] } : {}),
+    },
     include: { chapter: true, meeting: true, invitedByMember: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
   });
@@ -28,6 +46,15 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Pro
           Email recipients →
         </Link>
       </div>
+
+      <ListFilterForm
+        resetHref="/admin/feedback"
+        fields={[
+          { kind: "select", name: "chapterId", label: "Chapter", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) },
+          { kind: "select", name: "type", label: "Type", value: type, allLabel: "All types", options: FEEDBACK_TYPES.map((t) => ({ value: t, label: t.charAt(0) + t.slice(1).toLowerCase() })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Name, company or message" },
+        ]}
+      />
 
       <div className="overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full text-left text-sm">

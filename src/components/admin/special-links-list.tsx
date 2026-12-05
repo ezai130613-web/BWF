@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { emailPartTermLink, refreshPartTermLink } from "@/app/admin/(dashboard)/payments/links/actions";
+import { showCopyDialog } from "@/components/admin/dialog-host";
 
 export type SpecialLinkRow = {
   id: string;
@@ -54,7 +55,7 @@ function Row({ row }: { row: SpecialLinkRow }) {
         {row.note ? ` · ${row.note}` : ""}
       </p>
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <button type="button" onClick={() => navigator.clipboard.writeText(row.url).then(() => setMsg("Link copied."), () => window.prompt("Copy this:", row.url))} className="font-medium text-emerald-800 underline">
+        <button type="button" onClick={() => navigator.clipboard.writeText(row.url).then(() => setMsg("Link copied."), () => showCopyDialog(row.url, "Copy link"))} className="font-medium text-emerald-800 underline">
           Copy link
         </button>
         {open ? (

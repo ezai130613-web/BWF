@@ -37,7 +37,7 @@ export function Modal({
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-10 sm:pt-16" onClick={onClose}>
+    <div data-admin className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-10 sm:pt-16" onClick={onClose}>
       <div
         onClick={(e) => e.stopPropagation()}
         className={`flex w-full flex-col gap-4 rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-6 shadow-xl ${wide ? "max-w-2xl" : "max-w-lg"}`}

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { deleteChiefGuest } from "@/app/admin/(dashboard)/chief-guests/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 export function DeleteChiefGuestButton({ guestId }: { guestId: string }) {
   const router = useRouter();
@@ -12,8 +13,8 @@ export function DeleteChiefGuestButton({ guestId }: { guestId: string }) {
     <button
       type="button"
       disabled={pending}
-      onClick={() => {
-        if (!confirm("Delete this Chief Guest? This can't be undone.")) return;
+      onClick={async () => {
+        if (!(await askConfirm({ title: "Delete Chief Guest?", message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" }))) return;
         startTransition(async () => {
           await deleteChiefGuest(guestId);
           router.push("/admin/chief-guests");

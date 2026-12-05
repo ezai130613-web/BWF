@@ -10,6 +10,7 @@ import {
   formatScriptNumber,
 } from "@/lib/marketing/constants";
 import type { ContentFormat, ScriptStatus } from "@/generated/prisma/client";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 const initialState: { error?: string } = {};
 const inputClass =
@@ -129,8 +130,8 @@ export function ScriptEditorForm({
             <button
               type="button"
               disabled={actionPending}
-              onClick={() => {
-                if (!confirm("Delete this script? This can't be undone.")) return;
+              onClick={async () => {
+                if (!(await askConfirm({ title: "Delete script?", message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" }))) return;
                 startTransition(async () => { await deleteScript(script!.id); onDone(); });
               }}
               className="text-sm text-red-600 underline hover:text-red-800 disabled:opacity-50"

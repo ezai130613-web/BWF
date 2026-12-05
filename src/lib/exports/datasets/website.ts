@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { SITE_URL } from "@/lib/site";
 import { ADMIN_ROLE_KEYS } from "@/lib/auth/constants";
+import { ADMIN_ACTOR_WHERE } from "@/lib/activity-log";
+import { MARKETING_ENABLED } from "@/lib/marketing/enabled";
 import { blanket } from "../access";
 import type { ExportDataset } from "./types";
 
@@ -244,6 +246,7 @@ const activityLog: ExportDataset = {
   scope: (a) => blanket(a, "audit_log:view"),
   async load() {
     const rows = await db.auditLog.findMany({
+      where: ADMIN_ACTOR_WHERE, // admin-panel users only, same as the page
       include: { user: { select: { name: true, email: true } } },
       orderBy: { createdAt: "desc" },
       take: AUDIT_LIMIT,
@@ -275,7 +278,8 @@ const activityLog: ExportDataset = {
 const marketing: ExportDataset = {
   key: "marketing",
   title: "Marketing",
-  scope: (a) => blanket(a, "marketing:manage"),
+  // Permission is stripped while Marketing Admin is off (src/lib/marketing/enabled.ts), so this yields no sheet.
+  scope: (a) => (MARKETING_ENABLED ? blanket(a, "marketing:manage") : null),
   async load() {
     const [content, posts, plan, scripts] = await Promise.all([
       db.marketingContent.findMany({ include: { _count: { select: { scheduledPosts: true } } }, orderBy: { createdAt: "desc" } }),

@@ -4,7 +4,7 @@ import { sendEmail } from "@/lib/email";
 import { formatIst } from "@/lib/ist";
 import { SITE_URL } from "@/lib/site";
 import { closeMeetingAttendance } from "@/lib/attendance/manage";
-import { leaveWindowsByMember, onLeaveAt } from "@/lib/medical-leave";
+import { leaveWindowsByMember, onLeaveAt, type LeaveWindow } from "@/lib/medical-leave";
 import { isWhatsAppEnabled, normalizeWhatsAppNumber, sendWhatsAppTemplate } from "@/lib/whatsapp";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -145,6 +145,131 @@ export async function getChapterAbsenceStreaks(chapterId: string, trackingFrom: 
     if (streak.length > 0) streaks.push({ memberId: member.id, meetings: streak });
   }
   return streaks;
+}
+
+export type AbsenceRunMeeting = { id: string; title: string; startsAt: Date };
+export type AbsenceRun = {
+  memberId: string;
+  /** The missed meetings of this run, oldest first. */
+  meetings: AbsenceRunMeeting[];
+};
+
+type RunSourceMeeting = AbsenceRunMeeting & { statusByMember: Map<string, "PRESENT" | "ABSENT"> };
+
+/**
+ * Pure core of the date-range report (2026-12-05): splits one member's
+ * meetings (oldest first) into runs of consecutive missed meetings.
+ *
+ * A run ends at a PRESENT meeting, at a meeting before the member joined,
+ * at a meeting inside a medical-leave window (excused — same rule as the
+ * live streak), and at a courtesy boundary: a granted courtesy ("excused up
+ * to E") splits the run between the last meeting <= E and the first meeting
+ * after it, so the absences that were excused stay visible in their own run
+ * (the live streak simply stops counting them). A meeting with no attendance
+ * row for the member is skipped, as in the live streak.
+ */
+export function splitAbsenceRuns(
+  meetingsAsc: RunSourceMeeting[],
+  member: { id: string; joinedAt: Date },
+  leave: LeaveWindow[] | undefined,
+  courtesyUntil: Date[],
+): AbsenceRunMeeting[][] {
+  const runs: AbsenceRunMeeting[][] = [];
+  let current: AbsenceRunMeeting[] = [];
+  const close = () => {
+    if (current.length > 0) runs.push(current);
+    current = [];
+  };
+  for (const meeting of meetingsAsc) {
+    if (meeting.startsAt < member.joinedAt || onLeaveAt(leave, meeting.startsAt)) {
+      close();
+      continue;
+    }
+    const status = meeting.statusByMember.get(member.id);
+    if (!status) continue;
+    const last = current[current.length - 1];
+    if (last && courtesyUntil.some((e) => last.startsAt <= e && e < meeting.startsAt)) close();
+    if (status === "PRESENT") {
+      close();
+      continue;
+    }
+    current.push({ id: meeting.id, title: meeting.title, startsAt: meeting.startsAt });
+  }
+  close();
+  return runs;
+}
+
+/**
+ * Runs of consecutive missed meetings, optionally limited to meetings held
+ * within [from, to] (inclusive instants; the page passes IST day bounds).
+ * Only meetings inside the window are considered, so "in the past 6 months,
+ * who missed 3 meetings together" means 3 consecutive missed meetings that
+ * all fall in those 6 months, and "in November" with minStreak 1 means
+ * anyone absent at a November meeting. Without from/to this is the whole
+ * tracked history. Unlike getChapterAbsenceStreaks (the live, newest-first
+ * streak that drives warnings and reviews) this does not stop at a granted
+ * courtesy — it reports it as a boundary — and a member can have several
+ * runs. Returns [] while tracking is switched off.
+ *
+ * `chapterIds` undefined = every chapter. Members counted: ACTIVE ones, plus
+ * anyone with an AbsenceReview (so removed members' history stays visible).
+ */
+export async function getAbsenceRuns(opts: { chapterIds?: string[]; from?: Date; to?: Date; minStreak?: number }): Promise<AbsenceRun[]> {
+  const trackingFrom = await getAbsenceTrackingFrom();
+  if (!trackingFrom) return [];
+  const minStreak = Math.max(1, opts.minStreak ?? 1);
+  const lower = opts.from && opts.from > trackingFrom ? opts.from : trackingFrom;
+  const chapterFilter = opts.chapterIds ? { in: opts.chapterIds } : undefined;
+
+  const [members, meetings, courtesies] = await Promise.all([
+    db.member.findMany({
+      where: { ...(chapterFilter ? { chapterId: chapterFilter } : {}), OR: [{ status: "ACTIVE" }, { absenceReviews: { some: {} } }] },
+      select: { id: true, chapterId: true, joinedAt: true },
+    }),
+    db.meeting.findMany({
+      where: {
+        ...(chapterFilter ? { chapterId: chapterFilter } : {}),
+        attendanceClosedAt: { not: null },
+        status: { not: "CANCELLED" },
+        startsAt: { gte: lower, ...(opts.to ? { lte: opts.to } : {}) },
+      },
+      select: { id: true, chapterId: true, title: true, startsAt: true, attendances: { select: { memberId: true, status: true } } },
+      orderBy: { startsAt: "asc" },
+    }),
+    db.absenceReview.findMany({
+      where: { status: "COURTESY_GRANTED", excusedUntil: { not: null }, ...(chapterFilter ? { member: { chapterId: chapterFilter } } : {}) },
+      select: { memberId: true, excusedUntil: true },
+    }),
+  ]);
+
+  const byChapter = new Map<string, RunSourceMeeting[]>();
+  for (const m of meetings) {
+    const entry: RunSourceMeeting = {
+      id: m.id,
+      title: m.title,
+      startsAt: m.startsAt,
+      statusByMember: new Map(m.attendances.map((a) => [a.memberId, a.status === "PRESENT" ? "PRESENT" : "ABSENT"])),
+    };
+    const list = byChapter.get(m.chapterId) ?? [];
+    list.push(entry);
+    byChapter.set(m.chapterId, list);
+  }
+  const courtesyByMember = new Map<string, Date[]>();
+  for (const c of courtesies) {
+    if (!c.excusedUntil) continue;
+    courtesyByMember.set(c.memberId, [...(courtesyByMember.get(c.memberId) ?? []), c.excusedUntil]);
+  }
+  const leaveWindows = await leaveWindowsByMember(members.map((m) => m.id));
+
+  const runs: AbsenceRun[] = [];
+  for (const member of members) {
+    const chapterMeetings = byChapter.get(member.chapterId);
+    if (!chapterMeetings) continue;
+    for (const run of splitAbsenceRuns(chapterMeetings, member, leaveWindows.get(member.id), courtesyByMember.get(member.id) ?? [])) {
+      if (run.length >= minStreak) runs.push({ memberId: member.id, meetings: run });
+    }
+  }
+  return runs;
 }
 
 function shortDate(date: Date) {
@@ -407,6 +532,8 @@ export async function decideAbsenceReview(reviewId: string, decidedByUserId: str
     metadata: {
       reviewId,
       streak: review.streak,
+      /** Why courtesy was extended / the member removed (also stored as the review's decisionNote). */
+      reason: decision.note,
       note: decision.note,
       ...(decision.kind === "courtesy" ? { excusedUntil: decision.excusedUntil.toISOString() } : {}),
     },

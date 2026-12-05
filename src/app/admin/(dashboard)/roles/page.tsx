@@ -1,5 +1,6 @@
 import { requirePermission } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
+import { MARKETING_ENABLED, MARKETING_PERMISSION } from "@/lib/marketing/enabled";
 import { ReauthGuard } from "@/components/admin/reauth-guard";
 import { toggleRolePermission } from "./actions";
 import { AdminPageIcon } from "@/components/admin/page-icon";
@@ -9,7 +10,7 @@ export default async function RolesPage() {
 
   const [roles, permissions, rolePermissions] = await Promise.all([
     db.role.findMany({ orderBy: { key: "asc" } }),
-    db.permission.findMany({ orderBy: { key: "asc" } }),
+    db.permission.findMany({ where: MARKETING_ENABLED ? {} : { key: { not: MARKETING_PERMISSION } }, orderBy: { key: "asc" } }),
     db.rolePermission.findMany(),
   ]);
 

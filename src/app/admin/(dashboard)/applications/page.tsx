@@ -3,6 +3,8 @@ import { requirePermission } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
+import type { ApplicationStatus, Prisma } from "@/generated/prisma/client";
 
 const STATUS_STYLES: Record<string, string> = {
   NEW: "bg-blue-50 text-blue-700",
@@ -16,10 +18,34 @@ const STATUS_STYLES: Record<string, string> = {
   WAITLISTED: "bg-neutral-100 text-neutral-600",
 };
 
-export default async function ApplicationsPage() {
+export default async function ApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ chapterId?: string; status?: string; q?: string }>;
+}) {
   await requirePermission("applications:manage");
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 100);
+  const chapters = await db.chapter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const chapterId = chapters.some((c) => c.id === sp.chapterId) ? sp.chapterId! : "";
+  const status = sp.status && sp.status in STATUS_STYLES ? sp.status : "";
 
+  const where: Prisma.MembershipApplicationWhereInput = {
+    ...(chapterId ? { chapterId } : {}),
+    ...(status ? { status: status as ApplicationStatus } : {}),
+    ...(q
+      ? {
+          OR: [
+            { name: { contains: q, mode: "insensitive" } },
+            { companyName: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+            { phone: { contains: q } },
+          ],
+        }
+      : {}),
+  };
   const applications = await db.membershipApplication.findMany({
+    where,
     include: { category: true, chapter: true },
     orderBy: { createdAt: "desc" },
   });
@@ -33,6 +59,15 @@ export default async function ApplicationsPage() {
         </div>
         <ExportButton dataset="applications" />
       </div>
+
+      <ListFilterForm
+        resetHref="/admin/applications"
+        fields={[
+          { kind: "select", name: "chapterId", label: "Chapter", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) },
+          { kind: "select", name: "status", label: "Status", value: status, allLabel: "All statuses", options: Object.keys(STATUS_STYLES).map((s) => ({ value: s, label: s.replace(/_/g, " ") })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Name, company, email or phone" },
+        ]}
+      />
 
       <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
@@ -68,7 +103,7 @@ export default async function ApplicationsPage() {
             {applications.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
-                  No applications yet.
+                  {chapterId || status || q ? "No applications match these filters." : "No applications yet."}
                 </td>
               </tr>
             ) : null}

@@ -5166,3 +5166,41 @@ Migration `20261205120000_company_social_links` (additive: `companies.instagramU
   LinkedIn / YouTube (labelled with the company name). A company link identical to one the member already lists is not repeated. Company links also feed the
   page's JSON-LD `sameAs`. The company's website is still only shown as the member's Website contact item. No schema change; cached for up to an hour
   (`revalidate = 3600`), and refreshed immediately when a company is edited in admin.
+
+## 2026-12-05 — Invoices: optional GST; auto-send removed
+
+- **Include GST tick** (default ON = old behaviour) next to Send invoice on `/admin/payments` and `/admin/accounts`; stored as `Invoice.includeGst`
+  (migration `20261205160000_invoice_include_gst`, additive). Fees are stored GST-inclusive, so with GST off the invoice shows no GST lines:
+  one line + "Total paid" = the amount actually paid (taxable = total, GST = 0), titled "Invoice" (not "Tax Invoice") and without the GSTIN line.
+  The amount paid is never changed. Flipping the tick on an existing invoice (confirm dialog: Save only / Save and email) regenerates it with the
+  same number, emails a "Revised invoice" copy if chosen, and is logged as `invoice.gst_changed`. Preview link accepts `?gst=0|1` (not saved).
+- **Auto-send removed**: switch (`invoice-auto-send-switch.tsx`), `setInvoiceAutoSend` action, the `invoices.autoSendRazorpay` setting key and the
+  `finalizeRazorpayCheckout()` auto-send block are gone; invoices are sent only by an admin. Any old AppSetting row is inert.
+
+### 2026-12-05 (batch) — admin corrections: filters, visitors, activity, courtesy, marketing hidden
+
+Migrations `20261205147310_visitor_paid_flag_manual_attendance` (visitors.markedPaidAt/markedPaidByUserId; visitor_attendances.manualEntryAt/manualEntryByUserId) and
+`20261205160000_invoice_include_gst` — both additive, applied to the live Neon DB with `prisma migrate deploy` on 2026-12-05, ahead of the deploy.
+- **Sticky filters**: `FilterMemory` (layout) remembers each GET filter form's own fields per admin user + path in localStorage (30 days) and restores them when a
+  page is opened bare; Reset/Clear links (same bare path) or `data-clear-filters` clear them. `page` and one-off params are never remembered.
+- **Chapter (and other) filters**: Member Login Credentials, Users, BWF App Activity, Applications, Meetings, Testimonials, Feedback, Chief Guests, Companies
+  (`ListFilterForm`). Excel exports do not follow these filters.
+- **Visitors**: Search/Chapter/Status + separate Payment filter (All/Paid/Not paid; unpaid only for REGISTERED/ATTENDED). Paid = Razorpay (`paidOnlineAt`) OR manual
+  mark (`markedPaidAt`, `payments:approve`, audit `visitor.marked_paid/unpaid`). **Manual visitor attendance** (`+ Add attendance` on visitors-attendance/[meetingId]):
+  existing or new visitor, past meetings allowed, no check-in-window gate, "Manual" badge, audit `visitor_attendance.manual_entry`; a REGISTERED visitor becomes ATTENDED.
+- **Blog**: add a new author inline in the blog form (`AuthorPicker`, `createAuthorInline`; reuses an existing same-name author).
+- **Vendor contact requests** admin page, nav item and Excel export removed (model/table kept; public submission was already removed 2026-10-09).
+- **Activity**: admin-panel users only (page, dashboard widget, export); per-admin colour (10-tint palette hashed from user id), payment rows highlighted mild red,
+  filters (user, chapter, entity, action, dates, payments only). Logic in `src/lib/activity-log.ts`.
+- **Medical Leave / theme**: themed chapter dropdown + member bubble; global admin `select` theming in `globals.css` (`[data-admin]`); browser `confirm()`/`prompt()`
+  replaced by `askConfirm()` / `showCopyDialog()` (`DialogHost`) in 24 places. Native `<datalist>` suggestion popups unchanged.
+- **Extending courtesy / Absence Reviews**: chapter, status, meetings from/to and min-consecutive filters; courtesy needs a reason in a themed dialog; extended-courtesy
+  rows stay on the page under their own status; 3+ missed shown red. Date range = runs of consecutive missed meetings inside the range (`getAbsenceRuns`).
+- **Attendance corrections and points**: no logic change needed — meeting points are counted live from PRESENT rows; the correction audit now records points
+  before/after and the form shows the change. Saved roster scores keep old points until re-saved.
+- **Invoices**: "Include GST" tick (see entry above); auto-send by Razorpay removed. No GST → title "INVOICE", issuer GSTIN hidden; the customer's GSTIN is never printed.
+- **Payments investigation (Abdul Hakkim)**: the PENDING payment was a real member-portal submission whose "proof" was an uploaded BWF invoice screenshot (not
+  software-generated). Fixes: member/mobile submissions now audit-logged (`payment.submitted`), admin payments page states who submitted and how, proof label asks
+  for a UPI/bank screenshot. Remedy: admin rejects the payment with a remark. Check-in payment path still has no `payment.submitted` audit entry.
+- **Marketing admin hidden**: `MARKETING_ENABLED=false` (`src/lib/marketing/enabled.ts`) — permission stripped, nav/workspace removed, `/admin/marketing/**` 404 at proxy
+  + layout, actions/uploads/AI chat/export sheet disabled; marketing-only logins land on `/admin/disabled`. Set to `true` and redeploy to restore.

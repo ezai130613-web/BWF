@@ -74,3 +74,68 @@ button:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * Admin shell theme. Everything under [data-admin] (the admin layout, plus the admin
+ * modal / confirm-dialog portals) gets neutral-and-emerald form controls, so every native
+ * <select> matches the admin inputs without touching each page. In @layer base so any
+ * utility classes on an individual control still win.
+ */
+@layer base {
+  [data-admin] select:not([multiple]):not([size]) {
+    appearance: none;
+    cursor: pointer;
+    border: 1px solid var(--color-neutral-300);
+    border-radius: 0.5rem;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1rem 1rem;
+    color: var(--color-neutral-900);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    padding: 0.5rem 0.75rem;
+  }
+  [data-admin] select[multiple],
+  [data-admin] select[size] {
+    border: 1px solid var(--color-neutral-300);
+    border-radius: 0.5rem;
+    background-color: #fff;
+    color: var(--color-neutral-900);
+    font-size: 0.875rem;
+    padding: 0.25rem;
+  }
+  [data-admin] select:hover:not(:disabled) {
+    border-color: var(--color-neutral-400);
+  }
+  [data-admin] select:focus {
+    outline: none;
+    border-color: var(--color-emerald-700);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-emerald-700) 15%, transparent);
+  }
+  [data-admin] select:disabled {
+    cursor: not-allowed;
+    background-color: var(--color-neutral-50);
+    color: var(--color-neutral-400);
+  }
+  [data-admin] input[type="checkbox"],
+  [data-admin] input[type="radio"] {
+    accent-color: var(--color-emerald-800);
+  }
+}
+
+/* Room for the chevron regardless of per-select padding utilities. */
+[data-admin] select:not([multiple]):not([size]) {
+  padding-right: 2rem !important;
+}
+
+/* Admin focus ring / text selection: emerald instead of the public site's gold. */
+[data-admin] a:focus-visible,
+[data-admin] button:focus-visible {
+  outline-color: var(--color-emerald-700);
+}
+[data-admin] ::selection {
+  background: var(--color-emerald-600);
+  color: #fff;
+}

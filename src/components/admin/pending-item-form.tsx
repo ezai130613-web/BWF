@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useTransition } from "react";
 import { deletePendingItem, savePendingItem } from "@/app/admin/(dashboard)/accounts/pending-items/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 type Result = { error?: string; ok?: boolean } | undefined;
 export type PendingItemValues = {
@@ -94,8 +95,8 @@ export function PendingItemForm({ chapters, admins, item, today }: { chapters: {
           <button
             type="button"
             disabled={deleting}
-            onClick={() => {
-              if (!confirm("Delete this pending point?")) return;
+            onClick={async () => {
+              if (!(await askConfirm({ title: "Delete pending point?", message: "This pending point will be deleted.", confirmLabel: "Delete", tone: "danger" }))) return;
               startDelete(() => deletePendingItem(item.id));
             }}
             className="text-sm text-red-600 hover:text-red-800 disabled:opacity-50"

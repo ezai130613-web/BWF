@@ -29,6 +29,8 @@ export type InvoicePdfData = {
   taxableInr: number;
   gstInr: number;
   gstPercent: number;
+  /** false = no GST lines: the amount paid is shown as a single total (title is "Invoice", not "Tax Invoice"). */
+  includeGst: boolean;
   totalInr: number;
   footerNote: string | null;
 };
@@ -102,11 +104,11 @@ export async function generateInvoicePdf(data: InvoicePdfData): Promise<Buffer> 
   }
   doc.font("Helvetica-Bold").fontSize(15).fillColor(GREEN).text(data.issuer.name, textX, y + 2, { width: 300 });
   doc.font("Helvetica").fontSize(8.5).fillColor(MUTED);
-  const issuerLines = [data.issuer.address, data.issuer.contact, data.issuer.gstin ? `GSTIN: ${data.issuer.gstin}` : null].filter(Boolean) as string[];
+  const issuerLines = [data.issuer.address, data.issuer.contact, data.issuer.gstin && data.includeGst ? `GSTIN: ${data.issuer.gstin}` : null].filter(Boolean) as string[];
   if (issuerLines.length) doc.text(issuerLines.join("\n"), textX, doc.y + 3, { width: 300, lineGap: 1.5 });
   const letterheadBottom = Math.max(doc.y, y + 52);
 
-  const title = data.issuer.gstin ? "TAX INVOICE" : "INVOICE";
+  const title = data.issuer.gstin && data.includeGst ? "TAX INVOICE" : "INVOICE";
   doc.font("Helvetica-Bold").fontSize(18).fillColor(INK).text(title, right - 200, y, { width: 200, align: "right" });
   doc.font("Helvetica").fontSize(9).fillColor(MUTED);
   const meta: [string, string][] = [
@@ -163,8 +165,10 @@ export async function generateInvoicePdf(data: InvoicePdfData): Promise<Buffer> 
     doc.text(value, right - amountCol - 10, y, { width: amountCol, align: "right" });
     y += bold ? 18 : 15;
   };
-  row("Taxable value", inr(data.taxableInr));
-  row(`GST @ ${data.gstPercent}%`, inr(data.gstInr));
+  if (data.includeGst) {
+    row("Taxable value", inr(data.taxableInr));
+    row(`GST @ ${data.gstPercent}%`, inr(data.gstInr));
+  }
   doc.rect(totalsX - 8, y - 4, right - totalsX + 8, 24).fillColor(GREEN_LIGHT).fill();
   y += 2;
   row("Total paid", inr(data.totalInr), true);

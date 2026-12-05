@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useTransition } from "react";
 import { addPaymentFollowUp, deletePaymentFollowUp } from "@/app/admin/(dashboard)/accounts/unpaid/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 export type FollowUpView = { id: string; feeType: string; note: string; date: string; next: string | null; by: string | null };
 
@@ -64,8 +65,8 @@ export function PaymentFollowUps({ memberId, items, canEdit }: { memberId: strin
                 <button
                   type="button"
                   disabled={removing}
-                  onClick={() => {
-                    if (confirm("Remove this remark?")) startRemove(() => deletePaymentFollowUp(f.id));
+                  onClick={async () => {
+                    if (await askConfirm({ title: "Remove remark?", message: "This remark will be removed.", confirmLabel: "Remove", tone: "danger" })) startRemove(() => deletePaymentFollowUp(f.id));
                   }}
                   className="text-xs text-red-600 hover:text-red-800 disabled:opacity-50"
                 >

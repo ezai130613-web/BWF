@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { MARKETING_ENABLED } from "@/lib/marketing/enabled";
 
 /**
  * Script Writing workspace (2026-09-18 client correction) — "the OpenAI API
@@ -18,7 +19,7 @@ Help write and refine marketing scripts, social captions, and content ideas for 
 let client: OpenAI | null = null;
 
 export function isOpenAiConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY);
+  return MARKETING_ENABLED && Boolean(process.env.OPENAI_API_KEY);
 }
 
 function getClient(): OpenAI {
@@ -27,6 +28,8 @@ function getClient(): OpenAI {
 }
 
 export async function generateAssistantReply(history: { role: "user" | "assistant"; content: string }[]): Promise<string> {
+  // Marketing Admin is switched off — never call out to OpenAI.
+  if (!MARKETING_ENABLED) throw new Error("Marketing Admin is currently disabled.");
   const completion = await getClient().chat.completions.create({
     model: OPENAI_MODEL,
     messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],

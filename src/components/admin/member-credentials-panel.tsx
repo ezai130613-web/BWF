@@ -7,10 +7,13 @@ import {
   generateMemberCredentials,
   type IssuedCredential,
 } from "@/app/admin/(dashboard)/member-credentials/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
 
 export type CredentialMemberRow = {
   id: string;
   name: string;
+  chapterId: string;
   chapter: string;
   category: string;
   state: "NONE" | "PENDING" | "ACTIVATED";
@@ -57,13 +60,35 @@ async function downloadPdf(rows: IssuedCredential[]): Promise<string | null> {
   return null;
 }
 
-export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }) {
+export function MemberCredentialsPanel({
+  rows: allRows,
+  chapters,
+  chapterId,
+  q,
+}: {
+  rows: CredentialMemberRow[];
+  chapters: { id: string; name: string }[];
+  chapterId: string;
+  q: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [issued, setIssued] = useState<IssuedCredential[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"ALL" | CredentialMemberRow["state"]>("ALL");
+
+  // The chapter/search filter narrows what is listed and counted. Generating logins is unaffected by it:
+  // it always covers every active member without a login, in all chapters (allNone below).
+  const rows = useMemo(() => {
+    const needle = q.toLowerCase();
+    return allRows.filter(
+      (r) =>
+        (!chapterId || r.chapterId === chapterId) &&
+        (!needle || [r.name, r.username, r.email].some((v) => v?.toLowerCase().includes(needle))),
+    );
+  }, [allRows, chapterId, q]);
+  const allNone = useMemo(() => allRows.filter((r) => r.state === "NONE").length, [allRows]);
 
   const counts = useMemo(
     () => ({
@@ -100,6 +125,14 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
 
   return (
     <div className="flex flex-col gap-6">
+      <ListFilterForm
+        resetHref="/admin/member-credentials"
+        fields={[
+          { kind: "select", name: "chapterId", label: "Chapter", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Name, username or email" },
+        ]}
+      />
+
       <div className="grid gap-3 sm:grid-cols-3">
         {(["NONE", "PENDING", "ACTIVATED"] as const).map((state) => (
           <div key={state} className="rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-4">
@@ -112,15 +145,15 @@ export function MemberCredentialsPanel({ rows }: { rows: CredentialMemberRow[] }
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-4">
         <button
           type="button"
-          disabled={pending || counts.NONE === 0}
-          onClick={() => {
-            if (confirm(`Create temporary logins for ${counts.NONE} member(s) without one?`)) {
+          disabled={pending || allNone === 0}
+          onClick={async () => {
+            if (await askConfirm({ title: "Generate logins?", message: `Create temporary logins for ${allNone} member(s) without one (all chapters, whatever filter is applied)?`, confirmLabel: "Generate" })) {
               run(generateMemberCredentials, "Generated");
             }
           }}
           className="rounded-lg bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
         >
-          {pending ? "Working…" : `Generate Member Login Credentials (${counts.NONE})`}
+          {pending ? "Working…" : `Generate Member Login Credentials (${allNone}${chapterId || q ? ", all chapters" : ""})`}
         </button>
       </div>
 

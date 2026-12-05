@@ -13,9 +13,15 @@ import { generateInvoicePdf } from "./pdf";
  * - Only APPROVED member payments get an invoice.
  * - The number (BWF/<FY>/<0001>) is assigned the first time it's needed and
  *   never changes; downloading or re-sending reuses it.
- * - Sending is manual (an admin presses "Send invoice"). Razorpay payments
- *   are sent automatically only when the `invoices.autoSendRazorpay`
- *   setting is on (off by default) — see sendInvoiceAfterRazorpay().
+ * - Sending is manual only (an admin presses "Send invoice"). Nothing sends
+ *   invoices automatically (the Razorpay auto-send option was removed 2026-12-05).
+ * - GST (2026-12-05): each invoice has `includeGst` (default true). Fees are
+ *   stored GST-INCLUSIVE (Payment.amountPaidInr is what the member actually
+ *   paid, e.g. 6,490 = 5,500 + 990 GST). With GST on, that total is split back
+ *   into taxable value + GST @18%. With GST off, NO split is shown and the
+ *   amount actually paid is the invoice total (taxable = total, GST = 0) — we
+ *   never add or subtract tax, so the invoice always equals what was paid.
+ *   The flag can be flipped later (setInvoiceGst) without changing the number.
  */
 
 const INVOICE_CONTENT_KEYS = ["invoice.businessName", "invoice.address", "invoice.gstin", "invoice.contact", "invoice.footerNote"];
@@ -34,10 +40,17 @@ export function splitGst(totalInr: number, gstPercent = MEETING_FEE_GST_PERCENT)
   return { taxableInr: taxablePaise / 100, gstInr: (totalPaise - taxablePaise) / 100, totalInr: totalPaise / 100 };
 }
 
+/** Stored amounts for an invoice: `totalInr` is always the amount paid; GST off = no tax split. */
+export function invoiceAmounts(totalInr: number, includeGst: boolean, gstPercent = MEETING_FEE_GST_PERCENT) {
+  if (includeGst) return splitGst(totalInr, gstPercent);
+  const total = Math.round(totalInr * 100) / 100;
+  return { taxableInr: total, gstInr: 0, totalInr: total };
+}
+
 export class InvoiceError extends Error {}
 
 /** The payment's invoice, creating it (and its number) on first use. */
-export async function ensureInvoice(paymentId: string) {
+export async function ensureInvoice(paymentId: string, includeGst = true) {
   const existing = await db.invoice.findUnique({ where: { paymentId } });
   if (existing) return existing;
 
@@ -47,7 +60,7 @@ export async function ensureInvoice(paymentId: string) {
 
   const issuedAt = new Date();
   const financialYear = financialYearOf(issuedAt);
-  const amounts = splitGst(Number(payment.amountPaidInr));
+  const amounts = invoiceAmounts(Number(payment.amountPaidInr), includeGst);
 
   try {
     return await db.$transaction(async (tx) => {
@@ -67,6 +80,7 @@ export async function ensureInvoice(paymentId: string) {
           gstInr: new Prisma.Decimal(amounts.gstInr),
           totalInr: new Prisma.Decimal(amounts.totalInr),
           gstPercent: MEETING_FEE_GST_PERCENT,
+          includeGst,
         },
       });
     });
@@ -81,9 +95,39 @@ export async function ensureInvoice(paymentId: string) {
   }
 }
 
-/** The invoice PDF plus who it's addressed to. Creates the invoice if needed. */
-export async function buildInvoice(paymentId: string) {
-  const invoice = await ensureInvoice(paymentId);
+/**
+ * Switches an existing invoice's GST on/off, keeping its number (regenerate).
+ * Recomputes from the frozen total (= the amount paid), never from the payment
+ * row, so a later payment edit can't change it. No-op when already that way.
+ */
+export async function setInvoiceGst(paymentId: string, includeGst: boolean) {
+  const invoice = await ensureInvoice(paymentId, includeGst);
+  if (invoice.includeGst === includeGst) return { invoice, changed: false as const, previous: includeGst };
+  if (invoice.voidedAt) throw new InvoiceError("This invoice was voided.");
+  const amounts = invoiceAmounts(Number(invoice.totalInr), includeGst, invoice.gstPercent);
+  const updated = await db.invoice.update({
+    where: { id: invoice.id },
+    data: {
+      includeGst,
+      taxableInr: new Prisma.Decimal(amounts.taxableInr),
+      gstInr: new Prisma.Decimal(amounts.gstInr),
+      totalInr: new Prisma.Decimal(amounts.totalInr),
+    },
+  });
+  return { invoice: updated, changed: true as const, previous: invoice.includeGst };
+}
+
+/**
+ * The invoice PDF plus who it's addressed to. Creates the invoice if needed
+ * (with `opts.includeGst`, default on). For an EXISTING invoice `opts.includeGst`
+ * only changes this render (a preview of the ticked option) — it is not saved;
+ * saving is setInvoiceGst().
+ */
+export async function buildInvoice(paymentId: string, opts: { includeGst?: boolean } = {}) {
+  const stored = await ensureInvoice(paymentId, opts.includeGst ?? true);
+  const includeGst = opts.includeGst ?? stored.includeGst;
+  const shown = includeGst === stored.includeGst ? null : invoiceAmounts(Number(stored.totalInr), includeGst, stored.gstPercent);
+  const invoice = { ...stored, includeGst, ...(shown ? { taxableInr: shown.taxableInr, gstInr: shown.gstInr } : {}) };
   const [payment, content] = await Promise.all([
     db.payment.findUniqueOrThrow({
       where: { id: paymentId },
@@ -121,17 +165,22 @@ export async function buildInvoice(paymentId: string) {
     taxableInr: Number(invoice.taxableInr),
     gstInr: Number(invoice.gstInr),
     gstPercent: invoice.gstPercent,
+    includeGst,
     totalInr: Number(invoice.totalInr),
     footerNote: content["invoice.footerNote"]?.trim() || null,
   });
 
-  return { invoice, pdf, email, memberName: m.name, description, filename: `${invoice.number.replace(/\//g, "-")}.pdf` };
+  return { invoice: stored, pdf, email, memberName: m.name, description, filename: `${invoice.number.replace(/\//g, "-")}.pdf` };
 }
 
 export type SendInvoiceResult = { ok: true; message: string; sentTo: string } | { ok: false; error: string };
 
-/** Emails the invoice PDF to the member and records when/where it went. Never throws. */
-export async function sendInvoice(paymentId: string, by: "MANUAL" | "AUTO"): Promise<SendInvoiceResult> {
+/**
+ * Emails the invoice PDF to the member and records when/where it went. Never throws.
+ * Manual only — called from the admin "Send invoice" button. `revised` marks a
+ * corrected copy (e.g. GST switched on/off) in the subject and text.
+ */
+export async function sendInvoice(paymentId: string, opts: { revised?: boolean } = {}): Promise<SendInvoiceResult> {
   try {
     const built = await buildInvoice(paymentId);
     if (!built.email) return { ok: false, error: `${built.memberName} has no email address on their profile — add one, then send again.` };
@@ -139,12 +188,14 @@ export async function sendInvoice(paymentId: string, by: "MANUAL" | "AUTO"): Pro
     const total = Number(built.invoice.totalInr).toLocaleString("en-IN", { style: "currency", currency: "INR" });
     await sendEmail({
       to: built.email,
-      subject: `Your invoice ${built.invoice.number} — Builders World Forum`,
+      subject: `${opts.revised ? "Revised invoice" : "Your invoice"} ${built.invoice.number} — Builders World Forum`,
       text: [
         `Dear ${built.memberName},`,
         "",
         `Thank you for your payment of ${total} for: ${built.description}.`,
-        `Your invoice ${built.invoice.number} is attached.`,
+        opts.revised
+          ? `Your revised invoice ${built.invoice.number} is attached. It replaces the copy we sent earlier; the invoice number is unchanged.`
+          : `Your invoice ${built.invoice.number} is attached.`,
         "",
         "Regards,",
         "Builders World Forum — Accounts",
@@ -154,7 +205,7 @@ export async function sendInvoice(paymentId: string, by: "MANUAL" | "AUTO"): Pro
 
     await db.invoice.update({
       where: { id: built.invoice.id },
-      data: { sentAt: new Date(), sentTo: built.email, sendCount: { increment: 1 }, lastSentBy: by },
+      data: { sentAt: new Date(), sentTo: built.email, sendCount: { increment: 1 }, lastSentBy: "MANUAL" },
     });
 
     const note = isEmailProviderConfigured() ? "" : " (email isn't set up on this server — it was only logged)";

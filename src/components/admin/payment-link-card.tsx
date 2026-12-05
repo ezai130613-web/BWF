@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { showCopyDialog } from "@/components/admin/dialog-host";
 
 /**
  * One shareable member payment link (2026-10-21) — copy, WhatsApp share and
@@ -43,7 +44,7 @@ export function PaymentLinkCard({
       setCopied(what);
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      window.prompt("Copy this:", text);
+      showCopyDialog(text);
     }
   }
 

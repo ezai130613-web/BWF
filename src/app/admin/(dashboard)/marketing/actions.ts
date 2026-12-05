@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/auth/rbac";
+import { requireMarketing } from "@/lib/marketing/guard";
 import { logActivity } from "@/lib/audit";
 import { istInputsToUtcDate } from "@/lib/marketing/constants";
 
@@ -41,7 +41,7 @@ const contentSchema = z.object({
  * precedent elsewhere in this admin).
  */
 export async function createMarketingContent(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = contentSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -56,7 +56,7 @@ export async function createMarketingContent(_prevState: { error?: string } | un
 const updateContentSchema = contentSchema.extend({ contentId: z.string() });
 
 export async function updateMarketingContent(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = updateContentSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -76,7 +76,7 @@ export async function updateMarketingContent(_prevState: { error?: string } | un
  * out by deleting the content it's about.
  */
 export async function deleteMarketingContent(contentId: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
   await db.marketingContent.delete({ where: { id: contentId } });
   await logActivity({ action: "marketing_content.deleted", entity: "MarketingContent", entityId: contentId });
   revalidateMarketing();
@@ -118,7 +118,7 @@ const scheduleSchema = z.object({
  * precedent as the Weekly Report cron built ahead of its sender.
  */
 export async function createScheduledPosts(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   let raw: unknown;
   try {
@@ -172,7 +172,7 @@ const updatePostSchema = z.object({
 });
 
 export async function updateScheduledPost(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = updatePostSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -205,7 +205,7 @@ export async function updateScheduledPost(_prevState: { error?: string } | undef
 
 /** Only allowed before publishing has started (brief §9 — "edit or cancel scheduled posts before they are published"). */
 export async function cancelScheduledPost(scheduledPostId: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const existing = await db.scheduledPost.findUnique({ where: { id: scheduledPostId } });
   if (!existing || existing.status === "PUBLISHING" || existing.status === "PUBLISHED") return;
@@ -222,7 +222,7 @@ export async function cancelScheduledPost(scheduledPostId: string) {
  * createScheduledPosts above.
  */
 export async function retryScheduledPost(scheduledPostId: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const existing = await db.scheduledPost.findUnique({ where: { id: scheduledPostId } });
   if (!existing || (existing.status !== "FAILED" && existing.status !== "ACTION_REQUIRED")) return;

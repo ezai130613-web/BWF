@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { createMedicalLeave, updateMedicalLeave, type MedicalLeaveState } from "@/app/admin/(dashboard)/medical-leave/actions";
 import { MediaUploadField } from "@/components/ui/media-upload-field";
+import { ThemedSelect } from "@/components/admin/themed-select";
 
 export type LeaveFormValues = {
   id: string;
@@ -72,6 +73,7 @@ export function MedicalLeaveForm({
   const [chapterId, setChapterId] = useState(chapters.length === 1 ? chapters[0].id : "");
   const [memberId, setMemberId] = useState("");
   const [query, setQuery] = useState("");
+  const [listOpen, setListOpen] = useState(false);
   const [from, setFrom] = useState(leave?.fromDate ?? "");
   const [to, setTo] = useState(leave?.toDate ?? "");
   const [roster, setRoster] = useState<Choice>(leave?.roster ?? "");
@@ -96,6 +98,13 @@ export function MedicalLeaveForm({
     return members.filter((m) => m.chapterId === chapterId && (!q || m.name.toLowerCase().includes(q)));
   }, [members, chapterId, query]);
 
+  const pickedMember = members.find((m) => m.id === memberId && m.chapterId === chapterId);
+  function pickMember(id: string) {
+    setMemberId(id);
+    setQuery("");
+    setListOpen(false);
+  }
+
   const datesOk = Boolean(from && to && to >= from);
   const detailsReady = editing || (Boolean(memberId) && datesOk);
   const showUnpaid = detailsReady && roster !== "";
@@ -105,45 +114,80 @@ export function MedicalLeaveForm({
     <form key={resetKey} action={formAction} className="grid gap-4 sm:grid-cols-2">
       {!editing ? (
         <>
-          <label className={label}>
-            Chapter
-            <select
+          <div className={label}>
+            <label htmlFor={`chapter-select-${resetKey}`}>Chapter</label>
+            <ThemedSelect
+              id={`chapter-select-${resetKey}`}
               value={chapterId}
-              onChange={(e) => {
-                setChapterId(e.target.value);
+              onChange={(v) => {
+                setChapterId(v);
                 setMemberId("");
                 setQuery("");
               }}
-              className={input}
-              required
-            >
-              <option value="">Select a chapter…</option>
-              {chapters.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={chapters.map((c) => ({ value: c.id, label: c.name }))}
+              placeholder="Select a chapter…"
+            />
+          </div>
           <div className={label}>
             <label htmlFor={`member-search-${resetKey}`}>Member</label>
-            <input
-              id={`member-search-${resetKey}`}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={chapterId ? "Type to search this chapter's members" : "Select a chapter first"}
-              disabled={!chapterId}
-              className={input}
-            />
-            <select name="memberId" value={memberId} onChange={(e) => setMemberId(e.target.value)} disabled={!chapterId} required size={chapterMembers.length > 6 ? 6 : undefined} className={input}>
-              <option value="">{chapterId ? (chapterMembers.length ? "Select a member…" : "No member found") : "—"}</option>
-              {chapterMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <input type="hidden" name="memberId" value={memberId} />
+            {pickedMember ? (
+              <div className="flex items-center gap-2">
+                <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-emerald-800 py-1.5 pl-4 pr-2 text-sm font-medium text-white shadow-sm">
+                  <span className="truncate">{pickedMember.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMemberId("");
+                      setQuery("");
+                    }}
+                    aria-label="Remove selected member"
+                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-white/20 text-base leading-none hover:bg-white/30"
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+            ) : (
+              <div className="relative">
+                <input
+                  id={`member-search-${resetKey}`}
+                  type="search"
+                  autoComplete="off"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => setListOpen(true)}
+                  onBlur={() => setTimeout(() => setListOpen(false), 150)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (chapterMembers[0]) pickMember(chapterMembers[0].id);
+                    }
+                  }}
+                  placeholder={chapterId ? "Type to search this chapter's members" : "Select a chapter first"}
+                  disabled={!chapterId}
+                  className={`${input} w-full disabled:cursor-not-allowed disabled:bg-neutral-50`}
+                />
+                {chapterId && (listOpen || query) ? (
+                  <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg">
+                    {chapterMembers.map((m) => (
+                      <li key={m.id}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => pickMember(m.id)}
+                          className="block w-full px-3 py-2 text-left text-sm font-normal text-neutral-900 hover:bg-emerald-50"
+                        >
+                          {m.name}
+                        </button>
+                      </li>
+                    ))}
+                    {chapterMembers.length === 0 ? <li className="px-3 py-2 text-sm font-normal text-neutral-500">No member found.</li> : null}
+                  </ul>
+                ) : null}
+              </div>
+            )}
+            {!pickedMember ? <span className="text-xs font-normal text-neutral-500">Pick a member from the list — they will appear here as a tag.</span> : null}
           </div>
         </>
       ) : null}

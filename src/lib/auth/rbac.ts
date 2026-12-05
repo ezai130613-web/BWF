@@ -3,6 +3,7 @@ import { redirect, forbidden } from "next/navigation";
 import { auth } from "@/lib/auth/config";
 import { db } from "@/lib/db";
 import { ADMIN_ROLE_KEYS } from "@/lib/auth/constants";
+import { MARKETING_ENABLED, MARKETING_PERMISSION } from "@/lib/marketing/enabled";
 import type { Session } from "next-auth";
 
 /**
@@ -35,14 +36,21 @@ export const getUserPermissionKeys = cache(async (userId: string) => {
     },
   });
   const isSuperAdmin = user?.roles.some((r) => r.role.key === "SUPER_ADMIN") ?? false;
+  let keys: Set<string>;
   if (user?.customAccess && !isSuperAdmin) {
-    return new Set(user.customPermissions.map((p) => p.permission.key));
+    keys = new Set(user.customPermissions.map((p) => p.permission.key));
+  } else {
+    const rows = await db.rolePermission.findMany({
+      where: { role: { users: { some: { userId } } } },
+      select: { permission: { select: { key: true } } },
+    });
+    keys = new Set(rows.map((r) => r.permission.key));
   }
-  const rows = await db.rolePermission.findMany({
-    where: { role: { users: { some: { userId } } } },
-    select: { permission: { select: { key: true } } },
-  });
-  return new Set(rows.map((r) => r.permission.key));
+  // Marketing Admin is switched off (src/lib/marketing/enabled.ts): nobody
+  // holds its permission, so every guard/nav check/export built on this set
+  // treats it as absent. The DB grants are left untouched.
+  if (!MARKETING_ENABLED) keys.delete(MARKETING_PERMISSION);
+  return keys;
 });
 
 /**

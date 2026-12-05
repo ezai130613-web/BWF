@@ -8,19 +8,40 @@ import { ReauthGuard } from "@/components/admin/reauth-guard";
 import { toggleUserStatus } from "./actions";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
+import type { Prisma } from "@/generated/prisma/client";
 
-export default async function UsersPage() {
+/** Chapter filter value for admins who belong to no chapter (Super / Central / Accounts / ...). */
+const NO_CHAPTER = "none";
+
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ chapterId?: string; q?: string }> }) {
   const session = await requirePermission("users:manage");
   const isSuperAdmin = session.user.roles.includes("SUPER_ADMIN");
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 100);
 
-  const [users, chapters] = await Promise.all([
-    db.user.findMany({
-      where: { roles: { some: { role: { key: { in: ADMIN_ROLE_KEYS } } } } },
-      include: { roles: { include: { role: true, chapter: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    db.chapter.findMany({ orderBy: { name: "asc" } }),
-  ]);
+  const chapters = await db.chapter.findMany({ orderBy: { name: "asc" } });
+  // An admin's chapter lives on their UserRole row (only Chapter Admins have one).
+  const chapterId = sp.chapterId === NO_CHAPTER || chapters.some((c) => c.id === sp.chapterId) ? sp.chapterId! : "";
+  const adminRole: Prisma.UserRoleWhereInput = { role: { key: { in: ADMIN_ROLE_KEYS } } };
+  const users = await db.user.findMany({
+    where: {
+      roles: chapterId
+        ? { some: chapterId === NO_CHAPTER ? { ...adminRole, chapterId: null } : { ...adminRole, chapterId } }
+        : { some: adminRole },
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { email: { contains: q, mode: "insensitive" } },
+              { username: { contains: q, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: { roles: { include: { role: true, chapter: true } } },
+    orderBy: { createdAt: "asc" },
+  });
 
   return (
     <div className="flex flex-col gap-8">
@@ -41,6 +62,22 @@ export default async function UsersPage() {
       </div>
 
       <ReauthGuard>
+        <div className="mb-4">
+          <ListFilterForm
+            resetHref="/admin/users"
+            fields={[
+              {
+                kind: "select",
+                name: "chapterId",
+                label: "Chapter",
+                value: chapterId,
+                allLabel: "All chapters",
+                options: [...chapters.map((c) => ({ value: c.id, label: c.name })), { value: NO_CHAPTER, label: "Global admins (no chapter)" }],
+              },
+              { kind: "search", name: "q", label: "Search", value: q, placeholder: "Name, email or username" },
+            ]}
+          />
+        </div>
         <div className="overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">

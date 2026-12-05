@@ -107,7 +107,7 @@ export function MemberPaymentForm({
       {razorpayOn && !online ? (
         <>
           <p className="text-xs text-neutral-500">
-            Paid in cash, by QR/UPI or bank transfer? Upload the screenshot or receipt if you have one (optional for cash) — it counts once BWF approves it.
+            Paid in cash, by QR/UPI or bank transfer? Upload the screenshot of your payment (your UPI / bank app, not a BWF invoice) if you have one (optional for cash) — it counts once BWF approves it.
           </p>
           {howToPay}
         </>

@@ -1245,6 +1245,11 @@ model Visitor {
   paidOnlineAt         DateTime?
   paidOnlineAmountInr  Decimal?              @db.Decimal(10, 2)
   razorpayPaymentId    String?
+  /// 2026-12-05 — admin manually marked this registration as paid (cash/UPI at the door,
+  /// etc.). Paid = paidOnlineAt OR markedPaidAt (see src/lib/visitors/payment.ts). Carries no
+  /// amount, so it never counts as revenue in the Accounts ledger.
+  markedPaidAt         DateTime?
+  markedPaidByUserId   String?
   checkouts            VisitorCheckout[]
 
   categoryId String
@@ -1473,12 +1478,15 @@ model Invoice {
   gstInr     Decimal @db.Decimal(10, 2)
   totalInr   Decimal @db.Decimal(10, 2)
   gstPercent Int     @default(18)
+  /// 2026-12-05 — false = invoice issued WITHOUT GST lines: the amount paid is shown as one
+  /// total (taxableInr = totalInr, gstInr = 0). totalInr is the amount actually paid either way.
+  includeGst Boolean @default(true)
 
   /// Last time it was emailed, to which address, and how many times in all.
   sentAt     DateTime?
   sentTo     String?
   sendCount  Int       @default(0)
-  /// "MANUAL" (admin pressed Send invoice) or "AUTO" (sent after a Razorpay payment).
+  /// "MANUAL" (admin pressed Send invoice). "AUTO" was retired 2026-12-05 — nothing auto-sends invoices.
   lastSentBy String?
 
   createdAt DateTime @default(now())
@@ -1658,6 +1666,11 @@ model VisitorAttendance {
   correctedByUserId String?
   correctionReason  String?
   correctedAt       DateTime?
+
+  /// 2026-12-05 — set when an admin entered this attendance by hand (e.g. from a paper sheet
+  /// after the software failed at the meeting) instead of the visitor checking in themselves.
+  manualEntryByUserId String?
+  manualEntryAt       DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

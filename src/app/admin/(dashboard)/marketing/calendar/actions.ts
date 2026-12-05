@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requirePermission } from "@/lib/auth/rbac";
+import { requireMarketing } from "@/lib/marketing/guard";
 import { logActivity } from "@/lib/audit";
 import { istInputsToUtcDate } from "@/lib/marketing/constants";
 
@@ -42,7 +42,7 @@ const entrySchema = z.object({
  * the same form pre-filled with a date.
  */
 export async function createContentPlanEntry(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = entrySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -60,7 +60,7 @@ export async function createContentPlanEntry(_prevState: { error?: string } | un
 const updateEntrySchema = entrySchema.extend({ id: z.string() });
 
 export async function updateContentPlanEntry(_prevState: { error?: string } | undefined, formData: FormData) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const parsed = updateEntrySchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
@@ -80,7 +80,7 @@ export async function updateContentPlanEntry(_prevState: { error?: string } | un
 }
 
 export async function deleteContentPlanEntry(id: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
   await db.contentPlanEntry.delete({ where: { id } });
   await logActivity({ action: "content_plan_entry.deleted", entity: "ContentPlanEntry", entityId: id });
   revalidateCalendar();
@@ -88,7 +88,7 @@ export async function deleteContentPlanEntry(id: string) {
 
 /** Client spec §2 — "duplicate ... existing calendar entries." Clones onto the same date/time; the copy is then freely reschedulable/editable. */
 export async function duplicateContentPlanEntry(id: string) {
-  await requirePermission("marketing:manage");
+  await requireMarketing();
 
   const existing = await db.contentPlanEntry.findUnique({ where: { id } });
   if (!existing) return;

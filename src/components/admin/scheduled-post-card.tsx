@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { cancelScheduledPost, retryScheduledPost, updateScheduledPost } from "@/app/admin/(dashboard)/marketing/actions";
 import { PLATFORM_FIELDS, PLATFORM_LABELS, STATUS_BADGE_CLASSES, STATUS_LABELS, formatIst, toIstDateTimeInputs } from "@/lib/marketing/constants";
 import type { MarketingPlatform, ScheduledPostStatus } from "@/generated/prisma/client";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 const initialState: { error?: string } = {};
 const inputClass =
@@ -138,8 +139,8 @@ export function ScheduledPostCard({ post }: { post: ScheduledPostRow }) {
             <button
               type="button"
               disabled={actionPending}
-              onClick={() => {
-                if (!confirm("Cancel this scheduled post? This can't be undone.")) return;
+              onClick={async () => {
+                if (!(await askConfirm({ title: "Cancel scheduled post?", message: "This can't be undone.", confirmLabel: "Cancel post", cancelLabel: "Keep it", tone: "danger" }))) return;
                 startTransition(async () => {
                   await cancelScheduledPost(post.id);
                 });

@@ -2,6 +2,7 @@
 
 import { useActionState, useRef, useTransition } from "react";
 import { addPointsAdjustment, deletePointsAdjustment } from "@/app/admin/(dashboard)/app-activity/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 type Adjustment = { id: string; points: number; reason: string; date: string };
 
@@ -70,8 +71,8 @@ export function PointsAdjustmentPanel({ memberId, adjustments }: { memberId: str
               <button
                 type="button"
                 disabled={removing}
-                onClick={() => {
-                  if (!confirm("Remove this adjustment? The member's total goes back by the same amount.")) return;
+                onClick={async () => {
+                  if (!(await askConfirm({ title: "Remove adjustment?", message: "The member's total goes back by the same amount.", confirmLabel: "Remove", tone: "danger" }))) return;
                   startRemove(() => deletePointsAdjustment(a.id));
                 }}
                 className="text-sm text-red-600 hover:text-red-800 disabled:opacity-50"

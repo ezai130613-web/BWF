@@ -11,8 +11,6 @@ import { ExportButton } from "@/components/admin/export-button";
 import { ExpectedAmountNote } from "@/components/admin/expected-amount-note";
 import { InvoiceActions } from "@/components/admin/invoice-actions";
 import { RazorpaySyncButton } from "@/components/admin/razorpay-sync-button";
-import { InvoiceAutoSendSwitch } from "@/components/admin/invoice-auto-send-switch";
-import { getBooleanSetting } from "@/lib/settings";
 import { DeletePaymentButton } from "@/components/admin/delete-payment-button";
 import { UndoApprovalButton } from "@/components/admin/undo-approval-button";
 import { canDeletePayment, canUndoApproval } from "@/lib/payments/manual";
@@ -39,11 +37,10 @@ export default async function AccountsPage({
   const params = await searchParams;
   const filters = parseLedgerFilters(params);
 
-  const [rows, summary, chapters, autoSendInvoices] = await Promise.all([
+  const [rows, summary, chapters] = await Promise.all([
     getLedgerRows(filters, PAGE_LIMIT),
     getLedgerSummary(filters),
     db.chapter.findMany({ orderBy: { name: "asc" } }),
-    getBooleanSetting("invoices.autoSendRazorpay"),
   ]);
 
   // Renewal context: annual membership rows show the member's admin remarks.
@@ -68,8 +65,6 @@ export default async function AccountsPage({
       </div>
 
       {canApprove ? <RazorpaySyncButton /> : null}
-
-      {canApprove ? <InvoiceAutoSendSwitch on={autoSendInvoices} /> : null}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Total Submitted" value={money.format(totalSubmitted)} />

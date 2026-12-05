@@ -54,7 +54,7 @@ export default async function PaymentsPage({
       include: {
         member: { include: { chapter: true } },
         meeting: true,
-        invoice: { select: { number: true, sentAt: true, sentTo: true, lastSentBy: true } },
+        invoice: { select: { number: true, sentAt: true, sentTo: true, lastSentBy: true, includeGst: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -184,7 +184,7 @@ export default async function PaymentsPage({
                   {payment.meeting
                     ? `At check-in: ${payment.meeting.title} — ${payment.meeting.startsAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}`
                     : payment.method === "PROOF_UPLOAD" || payment.method === "RAZORPAY"
-                      ? `Paid from member portal · ${PAYMENT_METHOD_LABELS[payment.method]}`
+                      ? `Submitted by the member from the member portal / app on ${payment.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} · ${PAYMENT_METHOD_LABELS[payment.method]}`
                       : `Entered by Accounts · ${PAYMENT_METHOD_LABELS[payment.method]}`}
                 </p>
               </div>
@@ -218,7 +218,7 @@ export default async function PaymentsPage({
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               {payment.proofUrl ? (
                 <a href={payment.proofUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-neutral-600 underline hover:text-emerald-800">
-                  View proof
+                  View proof (file uploaded by the member)
                 </a>
               ) : (
                 <p className="text-sm text-neutral-600">

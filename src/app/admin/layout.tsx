@@ -1,4 +1,5 @@
 import { AppSessionProvider } from "@/components/session-provider";
+import { AdminDialogHost } from "@/components/admin/dialog-host";
 
 /**
  * Deliberately does NOT inherit the public site's dark emerald/gold theme —
@@ -9,8 +10,9 @@ import { AppSessionProvider } from "@/components/session-provider";
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-neutral-50 font-sans text-neutral-900">
+    <div data-admin className="min-h-screen bg-neutral-50 font-sans text-neutral-900">
       <AppSessionProvider>{children}</AppSessionProvider>
+      <AdminDialogHost />
     </div>
   );
 }

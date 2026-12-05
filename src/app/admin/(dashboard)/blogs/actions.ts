@@ -295,6 +295,18 @@ const createAuthorSchema = z.object({
   memberId: z.string().optional(),
 });
 
+/** Same slug-uniqueness rule for every way an Author gets created. */
+async function generateUniqueAuthorSlug(name: string) {
+  const baseSlug = slugify(name) || "author";
+  let slug = baseSlug;
+  let suffix = 2;
+  while (await db.author.findUnique({ where: { slug } })) {
+    slug = `${baseSlug}-${suffix}`;
+    suffix += 1;
+  }
+  return slug;
+}
+
 export async function createAuthor(_prevState: { error?: string } | undefined, formData: FormData) {
   const session = await requirePermission("blogs:manage");
 
@@ -306,13 +318,7 @@ export async function createAuthor(_prevState: { error?: string } | undefined, f
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
-  const baseSlug = slugify(parsed.data.name) || "author";
-  let slug = baseSlug;
-  let suffix = 2;
-  while (await db.author.findUnique({ where: { slug } })) {
-    slug = `${baseSlug}-${suffix}`;
-    suffix += 1;
-  }
+  const slug = await generateUniqueAuthorSlug(parsed.data.name);
 
   if (parsed.data.memberId) {
     const existing = await db.author.findUnique({ where: { memberId: parsed.data.memberId } });
@@ -332,4 +338,42 @@ export async function createAuthor(_prevState: { error?: string } | undefined, f
 
   revalidatePath("/admin/blogs");
   return { error: undefined };
+}
+
+/**
+ * Add a brand-new author straight from the blog form (create/edit) without
+ * leaving the page. Same validation, slug rule and audit entry as
+ * createAuthor above; if an author with the same name already exists
+ * (case-insensitive) that one is returned instead of creating a duplicate.
+ * Returns the record so the form can add it to its list and select it.
+ */
+export async function createAuthorInline(
+  name: string,
+): Promise<{ author?: { id: string; name: string }; existing?: boolean; error?: string }> {
+  const session = await requirePermission("blogs:manage");
+
+  const parsed = createAuthorSchema.shape.name.safeParse((name ?? "").trim());
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+
+  const match = await db.author.findFirst({
+    where: { name: { equals: parsed.data, mode: "insensitive" } },
+    select: { id: true, name: true },
+  });
+  if (match) return { author: match, existing: true };
+
+  const slug = await generateUniqueAuthorSlug(parsed.data);
+  const author = await db.author.create({
+    data: { name: parsed.data, slug },
+    select: { id: true, name: true },
+  });
+
+  await logActivity({
+    userId: session.user.id,
+    action: "author.created",
+    entity: "Author",
+    entityId: author.id,
+  });
+
+  revalidatePath("/admin/blogs");
+  return { author };
 }

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { CorrectVisitorAttendanceForm } from "@/components/admin/correct-visitor-attendance-form";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ManualVisitorAttendance } from "@/components/admin/manual-visitor-attendance";
 
 const SOURCE_LABELS: Record<string, string> = {
   INVITED_BY_MEMBER: "Invited by member",
@@ -34,7 +35,11 @@ export default async function VisitorsAttendanceMeetingPage({
   const [allAttendances, invitingMembers] = await Promise.all([
     db.visitorAttendance.findMany({
       where: { meetingId },
-      include: { visitorProfile: true, invitingMember: { select: { id: true, name: true } } },
+      include: {
+        visitorProfile: true,
+        invitingMember: { select: { id: true, name: true } },
+        payment: { select: { status: true } },
+      },
       orderBy: { createdAt: "asc" },
     }),
     db.member.findMany({ where: { chapterId: meeting.chapterId }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -66,7 +71,10 @@ export default async function VisitorsAttendanceMeetingPage({
           <p className="text-sm text-neutral-600">
             {meeting.chapter.name} · {meeting.startsAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })}
           </p>
-          <ExportButton dataset="visitor-attendance" params={{ meetingId: meeting.id }} />
+          <div className="flex items-center gap-3">
+            <ManualVisitorAttendance meetingId={meeting.id} members={invitingMembers} />
+            <ExportButton dataset="visitor-attendance" params={{ meetingId: meeting.id }} />
+          </div>
         </div>
       </div>
 
@@ -135,6 +143,7 @@ export default async function VisitorsAttendanceMeetingPage({
               <th className="px-4 py-3 font-medium">Category</th>
               <th className="px-4 py-3 font-medium">Inviter / Source</th>
               <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Payment</th>
               <th className="px-4 py-3 font-medium">Check-in time</th>
               <th className="px-4 py-3 font-medium">Correct</th>
             </tr>
@@ -153,7 +162,21 @@ export default async function VisitorsAttendanceMeetingPage({
                 <td className="px-4 py-3">
                   <StatusBadge status={a.status} corrected={Boolean(a.correctedByUserId)} />
                 </td>
+                <td className="px-4 py-3 text-xs">
+                  {a.payment?.status === "APPROVED" ? (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">Paid</span>
+                  ) : a.payment ? (
+                    <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">Pending</span>
+                  ) : (
+                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-500">Not paid</span>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-neutral-600">
+                  {a.manualEntryAt ? (
+                    <span className="mr-1.5 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700" title="Entered by an admin from a paper record">
+                      Manual
+                    </span>
+                  ) : null}
                   {a.checkedInAt ? a.checkedInAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" }) : "—"}
                 </td>
                 <td className="px-4 py-3">
@@ -163,7 +186,7 @@ export default async function VisitorsAttendanceMeetingPage({
             ))}
             {attendances.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-neutral-400">
+                <td colSpan={10} className="px-4 py-8 text-center text-neutral-400">
                   {allAttendances.length === 0 ? "No visitor check-ins for this meeting yet." : "No visitors match these filters."}
                 </td>
               </tr>

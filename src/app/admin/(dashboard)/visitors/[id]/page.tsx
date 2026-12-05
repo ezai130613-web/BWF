@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { requireChapterAccess } from "@/lib/auth/rbac";
+import { getUserPermissionKeys, requireAdminSession, requireChapterAccess } from "@/lib/auth/rbac";
 import { db } from "@/lib/db";
 import { VisitorStatusControl } from "@/components/admin/visitor-status-control";
 import { VisitorNotesForm } from "@/components/admin/visitor-notes-form";
 import { AdminPageIcon } from "@/components/admin/page-icon";
+import { VisitorPaidToggle } from "@/components/admin/visitor-paid-toggle";
+import { PAYMENT_RELEVANT_STATUSES, visitorPaymentState } from "@/lib/visitors/payment";
 
 export default async function VisitorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,6 +18,10 @@ export default async function VisitorDetailPage({ params }: { params: Promise<{ 
   if (!visitor) notFound();
 
   await requireChapterAccess(visitor.chapterId, "visitors:manage");
+  const session = await requireAdminSession();
+  const canMarkPaid = (await getUserPermissionKeys(session.user.id)).has("payments:approve");
+  const payState = visitorPaymentState(visitor);
+  const paymentRelevant = (PAYMENT_RELEVANT_STATUSES as readonly string[]).includes(visitor.status);
 
   return (
     <div className="flex flex-col gap-8">
@@ -121,6 +127,26 @@ export default async function VisitorDetailPage({ params }: { params: Promise<{ 
             <h2 className="text-sm font-semibold text-neutral-900">Status</h2>
             <div className="mt-3">
               <VisitorStatusControl visitorId={visitor.id} status={visitor.status} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-neutral-200/80 bg-white shadow-sm p-6">
+            <h2 className="text-sm font-semibold text-neutral-900">Payment</h2>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              {payState === "RAZORPAY" ? (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">Paid (Razorpay)</span>
+              ) : payState === "MANUAL" ? (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                  Paid (marked{visitor.markedPaidAt ? ` ${visitor.markedPaidAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""})
+                </span>
+              ) : paymentRelevant || payState === "SCREENSHOT" ? (
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                  Not paid{payState === "SCREENSHOT" ? " · screenshot uploaded" : ""}
+                </span>
+              ) : (
+                <span className="text-xs text-neutral-400">—</span>
+              )}
+              {canMarkPaid && payState !== "RAZORPAY" ? <VisitorPaidToggle visitorId={visitor.id} markedPaid={payState === "MANUAL"} /> : null}
             </div>
           </div>
 

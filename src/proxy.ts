@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth/config";
+import { MARKETING_ENABLED } from "@/lib/marketing/enabled";
 import { ADMIN_ROLE_KEYS, MEMBER_ROLE_KEYS, WORKSPACE_HOME, fixedWorkspaceFor } from "@/lib/auth/constants";
 
 // Next.js 16 renamed `middleware.ts` -> `proxy.ts` (same behavior, defaults
@@ -29,6 +30,13 @@ export default auth((request) => {
   // session yet (that's the whole point of a password reset).
   const isAdminPublicAuthPage = pathname === "/admin/login" || pathname === "/admin/reset-password";
   if (isAdminRoute) {
+    // Marketing Admin is switched off (src/lib/marketing/enabled.ts): every
+    // /admin/marketing URL is a plain 404 for everyone, signed in or not.
+    // Server Actions posted from these pages die here too (the actions
+    // themselves are additionally gated by the stripped permission).
+    if (!MARKETING_ENABLED && (pathname === "/admin/marketing" || pathname.startsWith("/admin/marketing/"))) {
+      return new NextResponse("Not found", { status: 404 });
+    }
     const adminMustActivate = hasAdminRole && Boolean(request.auth?.user?.mustActivate);
     if (adminMustActivate && pathname !== "/admin/activate") {
       return NextResponse.redirect(new URL("/admin/activate", request.nextUrl.origin));
@@ -64,6 +72,19 @@ export default auth((request) => {
       (pathname === "/admin/workspace" || (pathname === "/admin" && WORKSPACE_HOME[fixedWorkspace] !== "/admin"))
     ) {
       return NextResponse.redirect(new URL(WORKSPACE_HOME[fixedWorkspace], request.nextUrl.origin));
+    }
+
+    // A Marketing-Admin-only login has nowhere to go while Marketing is
+    // off: everything funnels to the static "currently disabled" page
+    // (which itself is never redirected -> no loop).
+    if (
+      hasAdminRole &&
+      !MARKETING_ENABLED &&
+      fixedWorkspace === "marketing" &&
+      !isAdminPublicAuthPage &&
+      pathname !== "/admin/disabled"
+    ) {
+      return NextResponse.redirect(new URL("/admin/disabled", request.nextUrl.origin));
     }
 
     const needsWorkspaceChoice = roles.includes("SUPER_ADMIN") || roles.includes("CENTRAL_ADMIN");

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { deleteMedicalLeave } from "@/app/admin/(dashboard)/medical-leave/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 export function DeleteMedicalLeaveButton({ id, memberName }: { id: string; memberName: string }) {
   const [pending, start] = useTransition();
@@ -11,8 +12,8 @@ export function DeleteMedicalLeaveButton({ id, memberName }: { id: string; membe
       <button
         type="button"
         disabled={pending}
-        onClick={() => {
-          if (!confirm(`Remove ${memberName}'s medical leave? They will show on the roster and unpaid report as normal again.`)) return;
+        onClick={async () => {
+          if (!(await askConfirm({ title: "Remove medical leave?", message: `Remove ${memberName}'s medical leave? They will show on the roster and unpaid report as normal again.`, confirmLabel: "Remove", tone: "danger" }))) return;
           start(async () => {
             const result = await deleteMedicalLeave(id);
             setError(result.error ?? null);

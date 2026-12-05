@@ -4,6 +4,8 @@ import { CreateTestimonialForm } from "@/components/admin/create-testimonial-for
 import { setTestimonialStatus, toggleTestimonialFeatured } from "./actions";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
+import type { TestimonialStatus } from "@/generated/prisma/client";
 
 const STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-amber-50 text-amber-700",
@@ -11,12 +13,28 @@ const STATUS_STYLES: Record<string, string> = {
   REJECTED: "bg-red-50 text-red-700",
 };
 
-export default async function TestimonialsPage() {
+export default async function TestimonialsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ chapterId?: string; status?: string; q?: string }>;
+}) {
   await requirePermission("testimonials:manage");
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().slice(0, 100);
+  const status = sp.status && sp.status in STATUS_STYLES ? sp.status : "";
 
-  const [testimonials, chapters, members] = await Promise.all([
-    db.testimonial.findMany({ include: { chapter: true }, orderBy: { createdAt: "desc" } }),
-    db.chapter.findMany({ orderBy: { name: "asc" } }),
+  const chapters = await db.chapter.findMany({ orderBy: { name: "asc" } });
+  const chapterId = chapters.some((c) => c.id === sp.chapterId) ? sp.chapterId! : "";
+  const [testimonials, members] = await Promise.all([
+    db.testimonial.findMany({
+      where: {
+        ...(chapterId ? { chapterId } : {}),
+        ...(status ? { status: status as TestimonialStatus } : {}),
+        ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { company: { contains: q, mode: "insensitive" } }, { content: { contains: q, mode: "insensitive" } }] } : {}),
+      },
+      include: { chapter: true },
+      orderBy: { createdAt: "desc" },
+    }),
     db.member.findMany({
       where: { status: "ACTIVE" },
       include: { company: true },
@@ -36,6 +54,15 @@ export default async function TestimonialsPage() {
         </div>
         <ExportButton dataset="testimonials" />
       </div>
+
+      <ListFilterForm
+        resetHref="/admin/testimonials"
+        fields={[
+          { kind: "select", name: "chapterId", label: "Chapter", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) },
+          { kind: "select", name: "status", label: "Status", value: status, allLabel: "All statuses", options: Object.keys(STATUS_STYLES).map((s) => ({ value: s, label: s.charAt(0) + s.slice(1).toLowerCase() })) },
+          { kind: "search", name: "q", label: "Search", value: q, placeholder: "Name, company or text" },
+        ]}
+      />
 
       {pending.length > 0 ? (
         <div>

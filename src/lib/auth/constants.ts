@@ -1,3 +1,5 @@
+import { MARKETING_ENABLED } from "@/lib/marketing/enabled";
+
 /** Roles allowed through the admin login flow — kept in one place since
  * both the OTP-request route and the NextAuth authorize() callback need it. */
 export const ADMIN_ROLE_KEYS: string[] = [
@@ -12,11 +14,13 @@ export const ADMIN_ROLE_KEYS: string[] = [
 
 export type AdminWorkspace = "website" | "performance" | "marketing" | "accounts";
 
-/** Where each admin workspace lands. */
+/** Where each admin workspace lands. Marketing Admin is switched off
+ * (src/lib/marketing/enabled.ts): its logins land on a "currently disabled"
+ * page instead of the module. */
 export const WORKSPACE_HOME: Record<AdminWorkspace, string> = {
   website: "/admin",
   performance: "/admin/app-activity",
-  marketing: "/admin/marketing",
+  marketing: MARKETING_ENABLED ? "/admin/marketing" : "/admin/disabled",
   accounts: "/admin/accounts",
 };
 
@@ -35,7 +39,11 @@ const SINGLE_WORKSPACE_ROLES: Record<string, AdminWorkspace> = {
  * check so proxy.ts can call it straight off the JWT. */
 export function fixedWorkspaceFor(roles: string[]): AdminWorkspace | null {
   if (roles.some((role) => ["SUPER_ADMIN", "CENTRAL_ADMIN", "CHAPTER_ADMIN"].includes(role))) return null;
-  const single = roles.map((role) => SINGLE_WORKSPACE_ROLES[role]).find(Boolean);
+  const singles = roles.map((role) => SINGLE_WORKSPACE_ROLES[role]).filter(Boolean);
+  // With Marketing switched off, prefer any other single-workspace role the
+  // login also holds; a Marketing-only login stays "marketing" so it is
+  // routed to the disabled page rather than treated as a full admin.
+  const single = MARKETING_ENABLED ? singles[0] : (singles.find((ws) => ws !== "marketing") ?? singles[0]);
   return single ?? null;
 }
 

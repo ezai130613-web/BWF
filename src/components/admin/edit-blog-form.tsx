@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { updateBlog } from "@/app/admin/(dashboard)/blogs/actions";
 import { MediaUploadField } from "@/components/ui/media-upload-field";
+import { AuthorPicker } from "@/components/admin/author-picker";
 import type { Blog } from "@/generated/prisma/client";
 
 const initialState: { error?: string } = {};
@@ -82,21 +83,10 @@ export function EditBlogForm({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
+          <div className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
             Author
-            <select
-              name="authorId"
-              defaultValue={post.authorId}
-              required
-              className="rounded-lg border border-neutral-300 px-3 py-2 text-sm text-neutral-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
-            >
-              {authors.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <AuthorPicker authors={authors} defaultValue={post.authorId} />
+          </div>
           <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
             Tags (comma-separated)
             <input

@@ -8,6 +8,7 @@ import { referralContact } from "@/lib/member-activities/record";
 import { jumpToMember } from "./actions";
 import { AdminPageIcon } from "@/components/admin/page-icon";
 import { ExportButton } from "@/components/admin/export-button";
+import { ListFilterForm } from "@/components/admin/list-filter-form";
 
 /**
  * Chapter-wide admin visibility into the BWF App's member-recorded activity
@@ -43,8 +44,11 @@ type TabKey = (typeof TABS)[number]["key"];
 type Column = { header: string };
 type Row = { key: string; cells: ReactNode[] };
 
-async function loadTab(tab: TabKey, scope: "ALL" | string): Promise<{ columns: Column[]; rows: Row[] }> {
-  const showChapter = scope === "ALL";
+/**
+ * `scope` is the chapter to filter by ("ALL" = no filter). `showChapter` is true for Central/Super Admin
+ * (who can see every chapter) even when they have narrowed the list to one chapter.
+ */
+async function loadTab(tab: TabKey, scope: "ALL" | string, showChapter: boolean): Promise<{ columns: Column[]; rows: Row[] }> {
   const memberChapterFilter = scope === "ALL" ? {} : { chapterId: scope };
 
   switch (tab) {
@@ -314,14 +318,20 @@ async function loadTab(tab: TabKey, scope: "ALL" | string): Promise<{ columns: C
 export default async function AppActivityPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; chapterId?: string }>;
 }) {
-  const scope = await getChapterScope("app_activity:view");
-  const { tab: rawTab } = await searchParams;
+  const userScope = await getChapterScope("app_activity:view");
+  const { tab: rawTab, chapterId: rawChapterId } = await searchParams;
   const tab: TabKey = TABS.some((t) => t.key === rawTab) ? (rawTab as TabKey) : "leaderboard";
 
+  // Central/Super Admin may narrow everything to one chapter; a Chapter Admin is always pinned to their own.
+  const chapters = userScope === "ALL" ? await db.chapter.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
+  const chapterId = userScope === "ALL" && chapters.some((c) => c.id === rawChapterId) ? rawChapterId! : "";
+  const scope: "ALL" | string = userScope === "ALL" ? chapterId || "ALL" : userScope;
+  const tabHref = (key: string) => `/admin/app-activity?tab=${key}${chapterId ? `&chapterId=${chapterId}` : ""}`;
+
   const [{ columns, rows }, jumpMembers] = await Promise.all([
-    loadTab(tab, scope),
+    loadTab(tab, scope, userScope === "ALL"),
     db.member.findMany({
       where: scope === "ALL" ? {} : { chapterId: scope },
       select: { id: true, name: true },
@@ -338,6 +348,14 @@ export default async function AppActivityPage({
         </div>
         <ExportButton dataset="app-activity" />
       </div>
+
+      {userScope === "ALL" ? (
+        <ListFilterForm
+          resetHref={`/admin/app-activity?tab=${tab}`}
+          hidden={{ tab }}
+          fields={[{ kind: "select", name: "chapterId", label: "Chapter", value: chapterId, allLabel: "All chapters", options: chapters.map((c) => ({ value: c.id, label: c.name })) }]}
+        />
+      ) : null}
 
       <form action={jumpToMember} className="flex items-end gap-3">
         <label className="flex flex-col gap-1.5 text-sm font-medium text-neutral-700">
@@ -370,7 +388,7 @@ export default async function AppActivityPage({
         {TABS.map((t) => (
           <Link
             key={t.key}
-            href={`/admin/app-activity?tab=${t.key}`}
+            href={tabHref(t.key)}
             className={`flex-shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${
               tab === t.key ? "bg-emerald-800 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
             }`}

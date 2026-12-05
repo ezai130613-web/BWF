@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { updateApplicationStatus } from "@/app/admin/(dashboard)/applications/actions";
 import type { $Enums } from "@/generated/prisma/client";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 const STATUSES: $Enums.ApplicationStatus[] = [
   "NEW",
@@ -33,8 +34,8 @@ export function ApplicationStatusControl({
   const [value, setValue] = useState(status);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
-  function change(next: $Enums.ApplicationStatus) {
-    if (next === "PAID" && !converted && !confirm("Marking as PAID will create the member and company from this application. Continue?")) return;
+  async function change(next: $Enums.ApplicationStatus) {
+    if (next === "PAID" && !converted && !(await askConfirm({ title: "Mark as PAID?", message: "Marking as PAID will create the member and company from this application. Continue?", confirmLabel: "Mark as PAID" }))) return;
     const previous = value;
     setValue(next);
     setOutcome(null);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useTransition } from "react";
 import { deleteConversation, sendScriptChatMessage, type ChatActionState, type ChatMessageRow } from "@/app/admin/(dashboard)/marketing/scripts/actions";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 export type ConversationRow = { id: string; title: string | null; updatedAt: Date };
 
@@ -63,8 +64,8 @@ export function ScriptChatPanel({
                 type="button"
                 disabled={deletePending}
                 title="Delete conversation"
-                onClick={() => {
-                  if (!confirm("Delete this conversation and its messages?")) return;
+                onClick={async () => {
+                  if (!(await askConfirm({ title: "Delete conversation?", message: "The conversation and its messages will be deleted.", confirmLabel: "Delete", tone: "danger" }))) return;
                   startTransition(async () => {
                     await deleteConversation(c.id);
                   });

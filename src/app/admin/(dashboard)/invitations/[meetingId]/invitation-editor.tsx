@@ -16,6 +16,7 @@ import {
 } from "@/lib/invitations/poster";
 import { imageUrlToDataUrl, saveInvitation } from "./actions";
 import type { InvitationFormValues, InvitationSourceData } from "./types";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 const DEFAULT_BACKGROUND = "/images/homepage-chapter-meeting.jpg";
 const QR_CAPTION = { LOCATION: "Scan the QR for location", REGISTRATION: "Scan the QR to register", PAYMENT: "Scan the QR to pay" } as const;
@@ -289,8 +290,8 @@ export function InvitationEditor({
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
-  function goBack() {
-    if (isDirty && !window.confirm("You have unsaved invitation changes. Leave without saving?")) return;
+  async function goBack() {
+    if (isDirty && !(await askConfirm({ title: "Leave without saving?", message: "You have unsaved invitation changes.", confirmLabel: "Leave", cancelLabel: "Stay", tone: "danger" }))) return;
     router.push("/admin/invitations");
   }
 

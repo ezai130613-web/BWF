@@ -17,6 +17,7 @@ import {
   toIstDateTimeInputs,
 } from "@/lib/marketing/constants";
 import type { CalendarPlatform, ContentFormat, ContentPlanStatus } from "@/generated/prisma/client";
+import { askConfirm } from "@/components/admin/dialog-host";
 
 const initialState: { error?: string } = {};
 const inputClass =
@@ -159,8 +160,8 @@ export function ContentPlanEntryForm({
             <button
               type="button"
               disabled={actionPending}
-              onClick={() => {
-                if (!confirm("Delete this calendar entry? This can't be undone.")) return;
+              onClick={async () => {
+                if (!(await askConfirm({ title: "Delete calendar entry?", message: "This can't be undone.", confirmLabel: "Delete", tone: "danger" }))) return;
                 startTransition(async () => { await deleteContentPlanEntry(entry!.id); onDone(); });
               }}
               className="text-sm text-red-600 underline hover:text-red-800 disabled:opacity-50"

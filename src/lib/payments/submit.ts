@@ -6,6 +6,7 @@ import { getContent } from "@/lib/content";
 import { parseFee, quoteMeetings, quoteMembershipFee } from "@/lib/payments/fees";
 import { getMeetingPackages } from "@/lib/payments/packages";
 import { Prisma } from "@/generated/prisma/client";
+import { logActivity } from "@/lib/audit";
 
 /** Phase 40 — what a payment should come to (meeting package price for `meetings`, or the annual fee; null when unset). */
 export async function expectedAmountFor(type: "MEETING" | "MEMBERSHIP", meetings: number): Promise<Prisma.Decimal | null> {
@@ -79,7 +80,24 @@ export async function submitMemberPaymentFor(
   }
 
   try {
-    await db.payment.create({ data });
+    const created = await db.payment.create({ data });
+    // 2026-12-05 — record WHO submitted it and from where, so Accounts can always tell a
+    // member's own submission from a system or admin entry (there was no trace before).
+    const submitter = await db.member.findUnique({ where: { id: memberId }, select: { userId: true } });
+    await logActivity({
+      userId: submitter?.userId ?? null,
+      action: "payment.submitted",
+      entity: "Payment",
+      entityId: created.id,
+      metadata: {
+        memberId,
+        type,
+        method: "PROOF_UPLOAD",
+        amount: Number(created.amountPaidInr),
+        hasProof: Boolean(created.proofUrl),
+        source: "member_portal_or_app",
+      },
+    }).catch((e) => console.error("payment.submitted audit failed", e));
   } catch (err) {
     // Same idempotency handling as QR check-in: a retried submit of the
     // same attempt is treated as already succeeded.
