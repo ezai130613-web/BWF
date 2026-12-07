@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getContent } from "@/lib/content";
 import { formatInr, withGst } from "@/lib/format";
+import { parseFee } from "@/lib/payments/fees";
+import { getVisitDateOptions } from "@/lib/visitors/visit-dates";
 import { Container } from "@/components/ui/container";
 import { SectionLabel } from "@/components/ui/section-label";
 import { isRazorpayConfigured } from "@/lib/payments/razorpay";
@@ -18,8 +20,8 @@ export default async function VisitPage({
   searchParams: Promise<{ purpose?: string }>;
 }) {
   const { purpose } = await searchParams;
-  const [chapters, categories, members, content] = await Promise.all([
-    db.chapter.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
+  const [visitDates, categories, members, content] = await Promise.all([
+    getVisitDateOptions(),
     db.category.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
     // Only id/name — a full Member row would serialise every member's
     // phone/email into this public page (Phase 29 contact gate).
@@ -51,12 +53,14 @@ export default async function VisitPage({
         <div className="mt-12 max-w-2xl">
           <VisitorRegisterForm
             categories={categories}
-            chapters={chapters}
+            visitDates={visitDates.map(({ key, label }) => ({ key, label }))}
             members={members}
             defaultPurpose={purpose === "chief-guest" ? "CHIEF_GUEST" : undefined}
             qrCodeUrl={content["payment.qrCodeUrl"]}
             visitorMeetingOnlyFee={withGst(formatInr(content["fees.visitorPrebookMeetingOnly"]))}
             visitorMeetingBreakfastFee={withGst(formatInr(content["fees.visitorPrebookMeetingBreakfast"]))}
+            visitorMeetingOnlyBase={parseFee(content["fees.visitorPrebookMeetingOnly"])}
+            visitorMeetingBreakfastBase={parseFee(content["fees.visitorPrebookMeetingBreakfast"])}
             bankAccountName={content["payment.bankAccountName"]}
             bankAccountNumber={content["payment.bankAccountNumber"]}
             bankIfsc={content["payment.bankIfsc"]}

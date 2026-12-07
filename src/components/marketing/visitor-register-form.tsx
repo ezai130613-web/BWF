@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import { registerVisitor, type RegisterVisitorState } from "@/app/(public)/visit/actions";
 import { trackEvent } from "@/lib/analytics";
 import { BankPaymentDetails } from "@/components/marketing/bank-payment-details";
+import { MAX_VISITORS_PER_BOOKING, visitorFeeBreakdown, visitorFeeTotals } from "@/lib/visitors/pricing";
 
 const initialState: RegisterVisitorState = {};
 
 type Option = { id: string; name: string };
+/** One bookable meeting date from the BWF calendar (see src/lib/visitors/visit-dates.ts). */
+type VisitDate = { key: string; label: string };
 
 export function VisitorRegisterForm({
   categories,
-  chapters,
+  visitDates,
   members,
   meetingId,
   fixedChapter,
@@ -20,6 +23,8 @@ export function VisitorRegisterForm({
   qrCodeUrl,
   visitorMeetingOnlyFee,
   visitorMeetingBreakfastFee,
+  visitorMeetingOnlyBase,
+  visitorMeetingBreakfastBase,
   bankAccountName,
   bankAccountNumber,
   bankIfsc,
@@ -28,7 +33,8 @@ export function VisitorRegisterForm({
   razorpayEnabled = false,
 }: {
   categories: Option[];
-  chapters?: Option[];
+  /** /visit only: the upcoming calendar dates to choose from. Not used on the fixed-meeting page. */
+  visitDates?: VisitDate[];
   members: Option[];
   meetingId?: string;
   fixedChapter?: Option;
@@ -37,6 +43,9 @@ export function VisitorRegisterForm({
   qrCodeUrl?: string | null;
   visitorMeetingOnlyFee?: string | null;
   visitorMeetingBreakfastFee?: string | null;
+  /** Per-person fee before GST, as a number — for the live "₹944 × 2 = ₹1,888" total. */
+  visitorMeetingOnlyBase?: number | null;
+  visitorMeetingBreakfastBase?: number | null;
   bankAccountName?: string | null;
   bankAccountNumber?: string | null;
   bankIfsc?: string | null;
@@ -48,6 +57,10 @@ export function VisitorRegisterForm({
   const [state, formAction, pending] = useActionState(registerVisitor, initialState);
   const router = useRouter();
   const [payMethod, setPayMethod] = useState<"RAZORPAY" | "QR">(razorpayEnabled ? "RAZORPAY" : "QR");
+  const [meetingOption, setMeetingOption] = useState<"" | "MEETING_ONLY" | "MEETING_BREAKFAST">("");
+  const [visitorCount, setVisitorCount] = useState(1);
+  const baseFee = meetingOption === "MEETING_ONLY" ? visitorMeetingOnlyBase : meetingOption === "MEETING_BREAKFAST" ? visitorMeetingBreakfastBase : null;
+  const noDates = !fixedChapter && (visitDates?.length ?? 0) === 0;
 
   useEffect(() => {
     if (!state?.success) return;
@@ -79,7 +92,6 @@ export function VisitorRegisterForm({
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {meetingId ? <input type="hidden" name="meetingId" value={meetingId} /> : null}
-      {fixedChapter ? <input type="hidden" name="chapterId" value={fixedChapter.id} /> : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300">
@@ -137,28 +149,52 @@ export function VisitorRegisterForm({
           </select>
         </label>
 
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300">
+          Number of Visitors
+          <select
+            name="visitorCount"
+            required
+            value={visitorCount}
+            onChange={(e) => setVisitorCount(Number(e.target.value))}
+            className="w-full min-w-0 rounded-md border border-emerald-600 bg-emerald-900 px-3 py-2 text-sm text-ivory-100 focus:border-gold-500 focus:outline-none"
+          >
+            {Array.from({ length: MAX_VISITORS_PER_BOOKING }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+
         {fixedChapter ? (
-          <div className="flex flex-col gap-1.5 text-sm font-medium text-slate-300">
+          <div className="flex flex-col gap-1.5 text-sm font-medium text-slate-300 sm:col-span-2">
             Chapter
             <p className="rounded-md border border-emerald-600 bg-emerald-900 px-3 py-2 text-sm text-ivory-100">
               {fixedChapter.name}
             </p>
           </div>
         ) : (
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300">
-            Which chapter would you like to visit?
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300 sm:col-span-2">
+            Date of Visit
             <select
-              name="chapterId"
+              name="visitSlot"
               required
-              className="w-full min-w-0 rounded-md border border-emerald-600 bg-emerald-900 px-3 py-2 text-sm text-ivory-100 focus:border-gold-500 focus:outline-none"
+              disabled={noDates}
+              defaultValue=""
+              className="w-full min-w-0 rounded-md border border-emerald-600 bg-emerald-900 px-3 py-2 text-sm text-ivory-100 focus:border-gold-500 focus:outline-none disabled:opacity-60"
             >
-              <option value="">Select…</option>
-              {chapters?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+              <option value="" disabled>
+                {noDates ? "No upcoming meetings are open for registration right now" : "Select a meeting date…"}
+              </option>
+              {visitDates?.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.label}
                 </option>
               ))}
             </select>
+            <span className="text-xs font-normal text-slate-500">
+              Dates come from the BWF calendar — each one is a chapter meeting you can attend.
+            </span>
           </label>
         )}
 
@@ -184,7 +220,8 @@ export function VisitorRegisterForm({
           <select
             name="meetingOption"
             required
-            defaultValue=""
+            value={meetingOption}
+            onChange={(e) => setMeetingOption(e.target.value as typeof meetingOption)}
             className="w-full min-w-0 rounded-md border border-emerald-600 bg-emerald-900 px-3 py-2 text-sm text-ivory-100 focus:border-gold-500 focus:outline-none"
           >
             <option value="" disabled>
@@ -199,6 +236,16 @@ export function VisitorRegisterForm({
             Walk-in (onspot) pricing is higher — see Meeting Charges on the Chapters page.
           </span>
         </label>
+
+        {baseFee ? (
+          <div className="rounded-md border border-gold-500/40 bg-emerald-900/60 px-4 py-3 text-sm text-ivory-100 sm:col-span-2" aria-live="polite">
+            <span className="text-slate-400">Amount to pay (incl. 18% GST): </span>
+            <span className="font-medium">{visitorFeeBreakdown(baseFee, visitorCount)}</span>
+            <span className="block text-xs text-slate-500">
+              {visitorFeeTotals(baseFee, visitorCount).visitors} visitor{visitorCount === 1 ? "" : "s"} × {`₹${visitorFeeTotals(baseFee, 1).perHead.toLocaleString("en-IN")}`} per person.
+            </span>
+          </div>
+        ) : null}
 
         <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300 sm:col-span-2">
           Referred by a member? (optional)
@@ -253,7 +300,7 @@ export function VisitorRegisterForm({
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || noDates}
         className="self-start rounded-full bg-gold-500 px-6 py-2.5 text-sm font-medium text-emerald-950 hover:bg-gold-400 disabled:opacity-50"
       >
         {pending ? "Submitting…" : payMethod === "RAZORPAY" ? "Register & Pay Online" : "Register My Visit"}

@@ -59,6 +59,16 @@ export default async function VisitorDetailPage({ params }: { params: Promise<{ 
                 <dd className="text-neutral-900">{visitor.meeting?.title ?? "—"}</dd>
               </div>
               <div>
+                <dt className="text-neutral-500">Date of visit</dt>
+                <dd className="text-neutral-900">
+                  {(visitor.visitDate ?? visitor.meeting?.startsAt)?.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-neutral-500">Number of visitors</dt>
+                <dd className="text-neutral-900">{visitor.visitorCount}</dd>
+              </div>
+              <div>
                 <dt className="text-neutral-500">Purpose of visit</dt>
                 <dd className="text-neutral-900">
                   {visitor.purposeOfVisit ? visitor.purposeOfVisit.replace(/_/g, " ") : "—"}

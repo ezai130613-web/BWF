@@ -602,7 +602,7 @@ export function drawInvitationPoster(
     ? [
         { text: "Registration: ", weight: 400, color: INK, scale: 1 },
         { text: "Complimentary", weight: 700, color: GREEN_TEXT, scale: 1.05 },
-        ...(data.feeNote ? [{ text: ` ${data.feeNote}`, weight: 400, color: INK, scale: 1 }] : []),
+        ...(complimentaryNote(data.feeNote) ? [{ text: ` ${complimentaryNote(data.feeNote)}`, weight: 400, color: INK, scale: 1 }] : []),
       ]
     : data.feeLabel
       ? [
@@ -630,6 +630,21 @@ export function drawInvitationPoster(
   }
 
   ctx.restore();
+}
+
+/**
+ * Complimentary entry charges nothing, so no GST wording may appear (client, 2026-12-07). Invitations saved earlier still carry the
+ * default "+ GST 18% only (Including Breakfast)" note, so the GST phrase is stripped here at draw time:
+ * "+ GST 18% only (Including Breakfast)" → "(Including Breakfast)".
+ */
+export function complimentaryNote(note: string): string {
+  return (note ?? "")
+    .replace(/\+?\s*GST\s*@?\s*\d+(?:\.\d+)?\s*%?/gi, " ")
+    .replace(/\+?\s*\d+(?:\.\d+)?\s*%\s*GST/gi, " ")
+    .replace(/\+?\s*\bGST\b/gi, " ")
+    .replace(/^\s*(?:only\b[\s,.-]*)/i, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 /** "+ GST 18% only (Including Breakfast)" → green "+ GST 18%" then ink " only (…)", as in the reference. */

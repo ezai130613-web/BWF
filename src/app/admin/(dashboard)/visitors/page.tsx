@@ -138,10 +138,16 @@ export default async function VisitorsPage({
           <tbody className="divide-y divide-neutral-100">
             {visitors.map((v) => (
               <tr key={v.id}>
-                <td className="px-4 py-3 text-neutral-900">{v.name}</td>
+                <td className="px-4 py-3 text-neutral-900">
+                  {v.name}
+                  {v.visitorCount > 1 ? <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-800">×{v.visitorCount} people</span> : null}
+                </td>
                 <td className="px-4 py-3 text-neutral-600">{v.category.name}</td>
                 <td className="px-4 py-3 text-neutral-600">{v.chapter.name}</td>
-                <td className="px-4 py-3 text-neutral-600">{v.meeting?.title ?? "—"}</td>
+                <td className="px-4 py-3 text-neutral-600">
+                  {v.meeting?.title ?? "—"}
+                  {v.visitDate ? <span className="block text-xs text-neutral-500">{v.visitDate.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", year: "numeric" })}</span> : null}
+                </td>
                 <td className="px-4 py-3 text-xs text-neutral-600">
                   <VisitorPaymentCell visitor={v} canMarkPaid={canMarkPaid} />
                 </td>

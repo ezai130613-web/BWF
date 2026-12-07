@@ -5204,3 +5204,19 @@ Migrations `20261205147310_visitor_paid_flag_manual_attendance` (visitors.marked
   for a UPI/bank screenshot. Remedy: admin rejects the payment with a remark. Check-in payment path still has no `payment.submitted` audit entry.
 - **Marketing admin hidden**: `MARKETING_ENABLED=false` (`src/lib/marketing/enabled.ts`) — permission stripped, nav/workspace removed, `/admin/marketing/**` 404 at proxy
   + layout, actions/uploads/AI chat/export sheet disabled; marketing-only logins land on `/admin/disabled`. Set to `true` and redeploy to restore.
+
+### 2026-12-07 — /visit: calendar date + number of visitors; complimentary poster without GST
+
+Migration `20261207120000_visitor_count_visit_date` (additive: `visitors.visitorCount INT DEFAULT 1`, `visitors.visitDate`; **not applied to the live DB — run `prisma migrate deploy` BEFORE deploying the code**, otherwise `/visit` and the admin visitor pages fail on the missing columns).
+- **Invitation poster**: complimentary entry no longer prints GST. `complimentaryNote()` in `src/lib/invitations/poster.ts` strips the GST phrase at draw time (so already-saved invitations are fixed too):
+  "Registration: Complimentary (Including Breakfast)". Editor shows a hint under the tick.
+- **Date of Visit replaces "Which chapter"** on `/visit`. Options come from `getVisitDateOptions()` (`src/lib/visitors/visit-dates.ts`) = the same calendar the homepage shows: upcoming
+  SCHEDULED `Meeting` rows with registration on, plus published `CalendarEvent` rows of kind MEETING that have a chapter (the admin calendar is mostly these — no Meeting row).
+  A calendar entry is hidden when a Meeting exists for the same chapter on the same IST day (the Meeting wins, and a cancelled/closed Meeting hides its twin). Inactive chapters, past dates,
+  hidden entries and "All chapters" entries never appear; 180-day horizon. `registerVisitor` re-resolves the posted `visitSlot` on the server and takes chapter/meeting/date from it
+  (the posted chapter is ignored). `Visitor.visitDate` holds the date; `meetingId` is null for calendar-only dates. `/visit/[meetingId]` is unchanged apart from the count + total.
+- **Side effect**: every `/visit` registration now sends the confirmation email (it used to be only when a meeting was attached), including "Number of visitors" when more than 1.
+- **Number of visitors (1–5)**: `Visitor.visitorCount`. Fee maths in `src/lib/visitors/pricing.ts` (per-person fee + 18% GST rounded first, then × count: ₹944 × 2 = ₹1,888), used by the form's live total and by
+  `createVisitorCheckout`, which reads the count from the Visitor row. The Razorpay link description carries the breakdown. Shown in admin Visitors list/detail and the Excel export (Date of Visit, No. of Visitors).
+- Tested on an isolated DB: date list filtering (12 cases), a real form submission for a calendar-only date, Razorpay request amount/description with a mocked API (no live keys in `.env`).
+  Not verified: that the Razorpay hosted page displays the link `description`.

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { getContent } from "@/lib/content";
 import { formatInr, withGst } from "@/lib/format";
+import { parseFee } from "@/lib/payments/fees";
 import { isRazorpayConfigured } from "@/lib/payments/razorpay";
 import { Container } from "@/components/ui/container";
 import { SectionLabel } from "@/components/ui/section-label";
@@ -67,6 +68,8 @@ export default async function VisitMeetingPage({ params }: { params: Promise<{ m
               fixedChapter={{ id: meeting.chapter.id, name: meeting.chapter.name }}
               visitorMeetingOnlyFee={withGst(formatInr(content["fees.visitorPrebookMeetingOnly"]))}
               visitorMeetingBreakfastFee={withGst(formatInr(content["fees.visitorPrebookMeetingBreakfast"]))}
+              visitorMeetingOnlyBase={parseFee(content["fees.visitorPrebookMeetingOnly"])}
+              visitorMeetingBreakfastBase={parseFee(content["fees.visitorPrebookMeetingBreakfast"])}
               razorpayEnabled={isRazorpayConfigured()}
             />
           )}

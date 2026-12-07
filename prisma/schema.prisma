@@ -1250,6 +1250,12 @@ model Visitor {
   /// amount, so it never counts as revenue in the Accounts ledger.
   markedPaidAt         DateTime?
   markedPaidByUserId   String?
+  /// 2026-12-07 — how many people this registration is for (1–5). The online fee is the per-person
+  /// price × this (see src/lib/visitors/pricing.ts); it is read from here, never from the browser.
+  visitorCount         Int                   @default(1)
+  /// 2026-12-07 — the date the visitor chose on /visit. Always the meeting's start; also set when the
+  /// date came from a calendar entry that has no Meeting row (meetingId stays null then).
+  visitDate            DateTime?
   checkouts            VisitorCheckout[]
 
   categoryId String

@@ -54,6 +54,8 @@ export async function notifyVisitorRegistered(input: {
   title: string;
   startsAt: Date;
   venue: string | null;
+  /** Registered for more than one person (2026-12-07). */
+  visitorCount?: number;
 }) {
   const when = input.startsAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full", timeStyle: "short" });
 
@@ -64,7 +66,7 @@ export async function notifyVisitorRegistered(input: {
 
 You're registered for the ${input.title} meeting with Builders World Forum, ${input.chapterName}.
 
-When: ${when}${input.venue ? `\nWhere: ${input.venue}` : ""}
+When: ${when}${input.venue ? `\nWhere: ${input.venue}` : ""}${input.visitorCount && input.visitorCount > 1 ? `\nNumber of visitors: ${input.visitorCount}` : ""}
 
 We look forward to seeing you there.
 

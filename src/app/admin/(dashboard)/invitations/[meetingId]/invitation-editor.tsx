@@ -602,6 +602,7 @@ export function InvitationEditor({
               <input type="checkbox" checked={values.isComplimentary} onChange={(e) => update("isComplimentary", e.target.checked)} />
               Complimentary entry
             </label>
+            {values.isComplimentary ? <p className="-mt-2 text-xs text-neutral-500">GST isn&rsquo;t shown on the poster for complimentary entry.</p> : null}
           </Section>
 
           <Section title="Panel background photo">

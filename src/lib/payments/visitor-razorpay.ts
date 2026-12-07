@@ -5,7 +5,8 @@ import { getContent } from "@/lib/content";
 import { logActivity } from "@/lib/audit";
 import { SITE_URL } from "@/lib/site";
 import { Prisma } from "@/generated/prisma/client";
-import { MEETING_FEE_GST_PERCENT, parseFee } from "@/lib/payments/fees";
+import { parseFee } from "@/lib/payments/fees";
+import { visitorFeeBreakdown, visitorFeeTotals } from "@/lib/visitors/pricing";
 import { finalizeRazorpayCheckout, isRazorpayConfigured, razorpay, reconcileRazorpayCheckouts, type FinalizeOutcome, type RazorpayLink } from "@/lib/payments/razorpay";
 
 /**
@@ -14,7 +15,7 @@ import { finalizeRazorpayCheckout, isRazorpayConfigured, razorpay, reconcileRazo
  * (paidOnlineAt / razorpayPaymentId) instead of creating a member Payment.
  * The amount is always worked out here from the admin-set fee settings — the
  * browser never supplies it — and equals what the /visit page shows
- * ("₹X + GST", GST at MEETING_FEE_GST_PERCENT).
+ * ("₹944 × 2 = ₹1,888": per-person fee + GST, times the number of visitors stored on the Visitor row — see lib/visitors/pricing.ts).
  */
 
 type MeetingOption = "MEETING_ONLY" | "MEETING_BREAKFAST";
@@ -32,7 +33,9 @@ export async function createVisitorCheckout(visitorId: string, meetingOption: Me
   const content = await getContent([FEE_KEYS[meetingOption]]);
   const base = parseFee(content[FEE_KEYS[meetingOption]]);
   if (!base) return { error: "The visitor fee hasn't been set yet." };
-  const amountInr = Math.round(base * (1 + MEETING_FEE_GST_PERCENT / 100));
+
+  const visitorRow = await db.visitor.findUniqueOrThrow({ where: { id: visitorId }, select: { visitorCount: true } });
+  const amountInr = visitorFeeTotals(base, visitorRow.visitorCount).total;
 
   // Same visitor, same amount, link still open (links last 24h) → hand back that link rather than a second one that could also be paid.
   const open = await db.visitorCheckout.findFirst({
@@ -57,7 +60,7 @@ export async function createVisitorCheckout(visitorId: string, meetingOption: Me
       currency: "INR",
       accept_partial: false,
       reference_id: id,
-      description: `BWF visitor fee — ${label} (${visitor.chapter.name})`.slice(0, 2048),
+      description: `BWF visitor fee — ${label} (${visitor.chapter.name}) — ${visitorFeeBreakdown(base, visitorRow.visitorCount)}`.slice(0, 2048),
       customer: {
         name: visitor.name,
         email: visitor.email,
@@ -68,7 +71,7 @@ export async function createVisitorCheckout(visitorId: string, meetingOption: Me
       expire_by: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
       callback_url: `${SITE_URL}/api/payments/razorpay/return`,
       callback_method: "get",
-      notes: { visitorId, type: "VISITOR" },
+      notes: { visitorId, type: "VISITOR", visitorCount: String(visitorRow.visitorCount) },
     }),
   });
 
