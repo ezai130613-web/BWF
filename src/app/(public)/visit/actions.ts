@@ -54,7 +54,11 @@ export async function registerVisitor(
   const allowed = await rateLimit(`visitor:${ip}`, { limit: 20, windowSeconds: 3600 });
   if (!allowed) return { error: TOO_MANY_REQUESTS_ERROR, success: false };
 
-  const { meetingId: postedMeetingId, visitSlot, chapterId: postedChapterId, payMethod, ...rest } = parsed.data;
+  const { meetingId: postedMeetingId, visitSlot, chapterId: postedChapterId, payMethod: postedPayMethod, ...postedRest } = parsed.data;
+  // Chief Guests are admitted free (2026-12-08): whatever payment fields the browser posts are dropped, nothing is charged or collected.
+  const chiefGuest = postedRest.purposeOfVisit === "CHIEF_GUEST";
+  const payMethod = chiefGuest ? undefined : postedPayMethod;
+  const rest = chiefGuest ? { ...postedRest, meetingOption: undefined, paymentScreenshotUrl: undefined } : postedRest;
   const payOnline = payMethod === "RAZORPAY";
   if (payOnline && (!isRazorpayConfigured() || !rest.meetingOption)) {
     return { error: "Online payment isn't available right now — please pay by QR or bank transfer.", success: false };

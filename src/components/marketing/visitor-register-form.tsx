@@ -57,6 +57,9 @@ export function VisitorRegisterForm({
   const [state, formAction, pending] = useActionState(registerVisitor, initialState);
   const router = useRouter();
   const [payMethod, setPayMethod] = useState<"RAZORPAY" | "QR">(razorpayEnabled ? "RAZORPAY" : "QR");
+  // Chief Guests are admitted free (client, 2026-12-08): no meeting option, fee or payment section for them.
+  const [purpose, setPurpose] = useState(defaultPurpose ?? "");
+  const isChiefGuest = purpose === "CHIEF_GUEST";
   const [meetingOption, setMeetingOption] = useState<"" | "MEETING_ONLY" | "MEETING_BREAKFAST">("");
   const [visitorCount, setVisitorCount] = useState(1);
   const baseFee = meetingOption === "MEETING_ONLY" ? visitorMeetingOnlyBase : meetingOption === "MEETING_BREAKFAST" ? visitorMeetingBreakfastBase : null;
@@ -203,7 +206,8 @@ export function VisitorRegisterForm({
           <select
             name="purposeOfVisit"
             required
-            defaultValue={defaultPurpose ?? ""}
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
             className="w-full min-w-0 rounded-md border border-emerald-600 bg-emerald-900 px-3 py-2 text-sm text-ivory-100 focus:border-gold-500 focus:outline-none"
           >
             <option value="" disabled>
@@ -215,6 +219,12 @@ export function VisitorRegisterForm({
           </select>
         </label>
 
+        {isChiefGuest ? (
+          <p className="rounded-md border border-gold-500/40 bg-emerald-900/60 px-4 py-3 text-sm text-ivory-100 sm:col-span-2">
+            Chief Guests attend free of charge — there is nothing to pay.
+          </p>
+        ) : (
+          <>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300 sm:col-span-2">
           Meeting Option (prebooking rate)
           <select
@@ -247,6 +257,9 @@ export function VisitorRegisterForm({
           </div>
         ) : null}
 
+          </>
+        )}
+
         <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-300 sm:col-span-2">
           Referred by a member? (optional)
           <select
@@ -263,8 +276,8 @@ export function VisitorRegisterForm({
         </label>
       </div>
 
-      <input type="hidden" name="payMethod" value={payMethod} />
-      {razorpayEnabled ? (
+      {isChiefGuest ? null : <input type="hidden" name="payMethod" value={payMethod} />}
+      {razorpayEnabled && !isChiefGuest ? (
         <fieldset className="rounded-sm border border-emerald-700 p-5">
           <legend className="px-2 text-sm font-medium text-ivory-100">How would you like to pay?</legend>
           <label className="flex cursor-pointer items-start gap-3 py-1.5 text-sm text-slate-300">
@@ -284,7 +297,7 @@ export function VisitorRegisterForm({
         </fieldset>
       ) : null}
 
-      {payMethod === "QR" ? (
+      {payMethod === "QR" && !isChiefGuest ? (
       <BankPaymentDetails
         qrCodeUrl={qrCodeUrl ?? null}
         accountName={bankAccountName ?? null}
@@ -303,7 +316,7 @@ export function VisitorRegisterForm({
         disabled={pending || noDates}
         className="self-start rounded-full bg-gold-500 px-6 py-2.5 text-sm font-medium text-emerald-950 hover:bg-gold-400 disabled:opacity-50"
       >
-        {pending ? "Submitting…" : payMethod === "RAZORPAY" ? "Register & Pay Online" : "Register My Visit"}
+        {pending ? "Submitting…" : payMethod === "RAZORPAY" && !isChiefGuest ? "Register & Pay Online" : "Register My Visit"}
       </button>
     </form>
   );

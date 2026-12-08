@@ -149,6 +149,8 @@ export default async function VisitorDetailPage({ params }: { params: Promise<{ 
                 <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                   Paid (marked{visitor.markedPaidAt ? ` ${visitor.markedPaidAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}` : ""})
                 </span>
+              ) : visitor.purposeOfVisit === "CHIEF_GUEST" ? (
+                <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600">Free · Chief Guest (no charge)</span>
               ) : paymentRelevant || payState === "SCREENSHOT" ? (
                 <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
                   Not paid{payState === "SCREENSHOT" ? " · screenshot uploaded" : ""}

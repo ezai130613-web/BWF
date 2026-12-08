@@ -48,7 +48,8 @@ export default async function VisitorsPage({
       status ? { status } : {},
       // "Not paid" only means something for people who registered or turned up — not for e.g. Not interested.
       payment === "paid" ? visitorPaidWhere(true) : {},
-      payment === "unpaid" ? { ...visitorPaidWhere(false), status: { in: [...PAYMENT_RELEVANT_STATUSES] } } : {},
+      // Chief Guests attend free, so they are never "not paid".
+      payment === "unpaid" ? { ...visitorPaidWhere(false), status: { in: [...PAYMENT_RELEVANT_STATUSES] }, purposeOfVisit: { not: "CHIEF_GUEST" } } : {},
       q
         ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }] }
         : {},
@@ -181,6 +182,7 @@ export default async function VisitorsPage({
 type PaymentCellVisitor = {
   id: string;
   status: string;
+  purposeOfVisit: string | null;
   paidOnlineAt: Date | null;
   paidOnlineAmountInr: Prisma.Decimal | null;
   markedPaidAt: Date | null;
@@ -208,6 +210,7 @@ function VisitorPaymentCell({ visitor, canMarkPaid }: { visitor: PaymentCellVisi
       </span>
     );
   }
+  if (visitor.purposeOfVisit === "CHIEF_GUEST") return <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600">Free · Chief Guest</span>;
   if (!relevant && state !== "SCREENSHOT") return <span className="text-neutral-400">—</span>;
   return (
     <span className="flex flex-col items-start gap-0.5">

@@ -5220,3 +5220,10 @@ Migration `20261207120000_visitor_count_visit_date` (additive: `visitors.visitor
   `createVisitorCheckout`, which reads the count from the Visitor row. The Razorpay link description carries the breakdown. Shown in admin Visitors list/detail and the Excel export (Date of Visit, No. of Visitors).
 - Tested on an isolated DB: date list filtering (12 cases), a real form submission for a calendar-only date, Razorpay request amount/description with a mocked API (no live keys in `.env`).
   Not verified: that the Razorpay hosted page displays the link `description`.
+
+### 2026-12-08 — /visit: Chief Guests pay nothing
+
+- Picking "I would like to visit as a Chief Guest / Business Connect" (or arriving via `/visit?purpose=chief-guest`) hides Meeting Option, the amount box and the whole payment section
+  (Razorpay / QR / screenshot) and shows "Chief Guests attend free of charge". `registerVisitor` also drops `meetingOption`, `payMethod` and the screenshot for CHIEF_GUEST, so no Razorpay link is
+  ever made for them. Number of visitors and Date of Visit still apply. Admin Visitors: payment cell / detail show "Free · Chief Guest", and the "Not paid" filter excludes them.
+  No schema change.
